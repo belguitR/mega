@@ -1,0 +1,34 @@
+{
+  "name": "mega",
+  "version": "1.0.0",
+  "description": "Fourfall",
+  "scripts": {
+    "test": "node --test test/rules.test.mjs",
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "check": "biome check src test && npm test && npm run build",
+    "smoke": "node test/browser.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/belguitR/mega.git"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/belguitR/mega/issues"
+  },
+  "homepage": "https://github.com/belguitR/mega#readme",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/three": "^0.187.0",
+    "playwright": "^1.66.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3"
+  },
+  "private": true
+}

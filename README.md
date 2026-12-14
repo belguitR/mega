@@ -1,19 +1,15 @@
-# Mega
-A web engineering project directed by voice. The product choice is open.
+# Fourfall · Sunspire Hollow
 
-## Current decision
-Explore games for friends first. Technology is undecided. Start with a modular monolith and separate game rules from presentation and networking. See [engineering guidelines](AGENTS.md).
+[Open the design vault](vault/Start.md) or open the vault folder in Obsidian. The story follows four displaced gods. The first build is a solo training exercise with two borrowed powers. Campaign structure, online hosting and competitive play remain open.
 
-## Earlier solo candidate — Last Click
+## Play locally
+Use Node 24 and run npm ci once, then npm run dev. Open the local URL printed by Vite in desktop Chrome. The arena layout stays the same on every reset.
 
-A vault shows three spinning rings. Freeze a ring to bank its symbols, or spin again for a better match. Every frozen ring makes the remaining rings riskier. A cracked symbol can wipe the round. After a successful vault, choose a tool that changes the next vault's odds.
+Move with WASD, drag to orbit and press Space to dash. Click or press F to shatter every pillar within seven units. Try standing between pillars to break several with one cast. Q reverses all broken pillars. R resets the arena. Clear all six before rewinding.
 
-## First experiment if selected
-Build a single 90-second browser round with touch and keyboard input, visible odds, and instant replay. Keep the rules independent of rendering. Use seeded randomness to test scoring, busts and replay. Try it with five people. Count voluntary replays and ask each person to explain their riskiest choice. Aim for three unprompted replays before adding progression.
+## Engineering
+Run npm run check for Biome, unit tests, strict TypeScript and the production build. With the dev server on port 5173 and Chrome installed, run npm run smoke in a second terminal for the browser test. The screenshot goes to test-results/meadow.png.
 
-## Other directions
-- Split Signal — phone displays clues while a partner operates a desktop console.
-- Pocket Observatory — use a phone camera to hunt for colours and grow a constellation.
-- Tilt Freight — steer precarious cargo with a phone, with drag controls as fallback.
-- Relay Room — build a virtual sensor puzzle and optionally connect a physical board later.
-- Echo Shift — identify faulty machines from sound patterns and synchronized waveforms.
+Three.js draws the scene. Vite serves and bundles it. src/land.ts batches fixed scenery. src/rules.ts isolates movement, spell reach and fragment trajectories. src/main.ts connects input, audio, simulation and rendering. Time samples the same fragment trajectories backward. Rubble is decorative and has no collision. The scene uses generated geometry. Blender is optional for future custom models.
+
+The next engineering test is two players sharing a single pillar state. Keep permanent landmark layouts separate from the decision to save or reset damage.
