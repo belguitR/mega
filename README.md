@@ -1,7 +1,14 @@
-# Fourfall · Summer Vale
+# Fourfall · Gravity training
 
-Double-click **Play Fourfall** on this PC or run **Play Fourfall.cmd** from File Explorer. In Godot 4.8 open game/project.godot and press F5. The landscape is built at runtime.
+Double-click **Play Fourfall** or press F5 in the Godot project. Move with WASD. Hold the right mouse button and drag to orbit. Point at the sentinel or a meadow oak and hold left until the target label says Ready, then release. Tap for a glancing hit. Escape cancels a charge. R restores targets. V toggles the survey camera.
 
+![Gravity training in Godot](vault/images/gravity.png)
+
+Training coordinates input, movement and the cast. Actor builds and animates the two characters. Aim finds the nearest target along the mouse ray using approximate hit volumes and terrain height. Magic owns the shader, effects and synthesized spatial audio. Oak tracks an individual tree's slots inside shared rendering batches. Distant conifers, structures and rocks are scenery. Walls do not block spells yet.
+
+After asset import run `godot --headless --path game --script verify_combat.gd` to test both charge states and target removal.
+
+## Summer Vale · survey mode
 ![Summer Vale in Godot](vault/images/summer-vale.png)
 
 **Phase 1** is a free-camera art scene. The river, three-arch bridge and royal palace stay put while the landscape and vegetation change. Explore the [environment notes](vault/Valley.md) or [design vault](vault/Start.md).

@@ -2,6 +2,10 @@ extends Node3D
 
 const GRASS_SHADER := preload("res://valley/flora_grass.gdshader")
 
+const Oak := preload("res://combat/oak.gd")
+var oaks: Array[Oak] = []
+var _branch_owners: Array[Oak] = []
+var _leaf_owners: Array[Oak] = []
 var _rng := RandomNumberGenerator.new()
 var _height: Callable
 var _trunks: Array[Transform3D] = []
@@ -53,7 +57,9 @@ func _oaks() -> void:
 	bark.rings = 4
 	var bark_material := ShaderMaterial.new()
 	bark_material.shader = preload("res://valley/flora_bark.gdshader")
-	_batch("Oak bark", bark, bark_material, _trunks)
+	var wood := _batch("Oak bark", bark, bark_material, _trunks)
+	for i in _trunks.size():
+		_branch_owners[i].register(wood, i, _trunks[i])
 
 	var leaf_material := ShaderMaterial.new()
 	leaf_material.shader = preload("res://valley/flora_leaf.gdshader")
@@ -72,10 +78,13 @@ func _oaks() -> void:
 		for i: int in cells[cell]:
 			transforms.append(_crowns[i])
 			tints.append(_crown_variation[i])
-		_batch("Oak foliage", spray, leaf_material, transforms, [], tints)
+		var batch := _batch("Oak foliage", spray, leaf_material, transforms, [], tints)
+		for j in transforms.size():
+			_leaf_owners[cells[cell][j]].register(batch, j, transforms[j])
 
 
 func _oak(root: Vector3, size: float) -> void:
+	oaks.append(Oak.new(root, size))
 	var turn := _rng.randf_range(0.0, TAU)
 	var lean := Vector3(cos(turn), 0.0, sin(turn)) * size
 	var bend := root + lean * 0.16 + Vector3.UP * 1.6 * size
@@ -114,11 +123,13 @@ func _branch(start: Vector3, end: Vector3, radius: float) -> void:
 	var vertical := (end - start) / length
 	var horizontal := Vector3.FORWARD.cross(vertical).normalized()
 	var basis := Basis(horizontal, vertical, horizontal.cross(vertical))
+	_branch_owners.append(oaks.back())
 	_trunks.append(Transform3D(basis.scaled_local(Vector3(radius, length, radius)), start.lerp(end, 0.5)))
 
 
 func _crown(at: Vector3, size: Vector3, warmth: float, light: float) -> void:
 	var basis := Basis(Vector3.UP, _rng.randf_range(0.0, TAU)).rotated(Vector3.RIGHT, _rng.randf_range(-0.25, 0.25))
+	_leaf_owners.append(oaks.back())
 	_crowns.append(Transform3D(basis.scaled_local(size), at))
 	_crown_variation.append(Color(warmth, light, _rng.randf(), 1.0))
 
@@ -299,9 +310,9 @@ func _material(color: Color) -> StandardMaterial3D:
 	return material
 
 
-func _batch(label: String, mesh: Mesh, material: Material, transforms: Array[Transform3D], colors: Array[Color] = [], custom: Array[Color] = [], shadows := true) -> void:
+func _batch(label: String, mesh: Mesh, material: Material, transforms: Array[Transform3D], colors: Array[Color] = [], custom: Array[Color] = [], shadows := true) -> MultiMesh:
 	if transforms.is_empty():
-		return
+		return null
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = not colors.is_empty()
@@ -321,3 +332,4 @@ func _batch(label: String, mesh: Mesh, material: Material, transforms: Array[Tra
 	if not shadows:
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
+	return multimesh
