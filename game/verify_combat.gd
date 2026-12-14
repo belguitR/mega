@@ -25,7 +25,8 @@ func run() -> void:
     checks.append(scene.rival.visible)
     scene._process(1.0)
     click(scene,pixel,true)
-    scene.update_aim(pixel,1.3,Vector3.ZERO)
+    scene.update_aim(pixel,1.8,Vector3.ZERO)
+    checks.append(scene.valley.lighting.eclipse > .99)
     checks.append(scene.charging and scene.aim.npc and scene.hero.tip().y > rest.y+.4)
     if "--capture" in OS.get_cmdline_user_args():
         for frame in 8:
@@ -35,14 +36,34 @@ func run() -> void:
     await create_timer(1.0).timeout
     checks.append(not scene.rival.visible)
     scene._process(1.0)
+    checks.append(scene.valley.lighting.eclipse < .01)
     var tree = scene.valley.vegetation.oaks[1]
     var crown: Vector3 = tree.root+Vector3.UP*tree.size*4.0
     var dest: Vector2 = scene.camera.unproject_position(crown)
     click(scene,dest,true)
-    scene.update_aim(dest,1.4,Vector3.ZERO)
+    scene.update_aim(dest,1.8,Vector3.ZERO)
     click(scene,dest,false)
     checks.append(scene.aim.oak == tree)
-    await create_timer(1.65).timeout
+    scene._process(1.0)
+    if "--capture" in OS.get_cmdline_user_args():
+        scene.camera.position = tree.root + Vector3(14,6,6)
+        scene.camera.look_at(tree.root + Vector3(2,2.4,-3))
+        scene.focus.hide()
+        scene.status.hide()
+        scene.valley.help.hide()
+    await create_timer(1.95).timeout
+    if "--capture" in OS.get_cmdline_user_args():
+        await RenderingServer.frame_post_draw
+        root.get_texture().get_image().save_png("res://../test-results/break.png")
+    await create_timer(1.6).timeout
+    checks.append(tree.landing_point().distance_to(tree.root)>1.0)
+    if "--capture" in OS.get_cmdline_user_args():
+        await RenderingServer.frame_post_draw
+        root.get_texture().get_image().save_png("res://../test-results/fallen.png")
+        var wood: MultiMesh = tree._meshes[1]
+        var trunk := wood.get_instance_transform(tree._slots[1])
+        checks.append(trunk.basis.y.length()>1 and absf(trunk.basis.y.normalized().y)<.85)
+        scene.follow()
     checks.append(tree.destroyed and not scene.valley.vegetation.oaks[0].destroyed)
     scene.target(dest)
     checks.append(scene.aim.oak != tree)

@@ -5,6 +5,7 @@ uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_line
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec4 deep_color : source_color = vec4(0.04, 0.39, 0.49, 1.0);
 uniform vec4 shallow_color : source_color = vec4(0.24, 0.76, 0.66, 1.0);
+uniform float eclipse = 0.0;
 uniform vec3 sun_direction = vec3(-0.56, 0.53, -0.64);
 uniform float flow_speed : hint_range(0.0, 4.0) = 0.7;
 
@@ -69,5 +70,6 @@ void fragment() {
 	foam *= smoothstep(-0.52, 0.55, sin(swell * 2.7 + sin(cross_wave) * 0.9));
 	float wash = (1.0 - smoothstep(foam_width, foam_width * 2.25, water_depth)) * 0.19;
 	ALBEDO = mix(color, vec3(0.78, 0.94, 0.92), max(foam * 0.77, wash));
+	ALBEDO = mix(ALBEDO, ALBEDO.bgr * vec3(.39,.14,1.0) + vec3(.02,.0,.14),eclipse);
 	ALPHA = clamp(0.53 + 0.43 * depth_tint + fresnel * 0.22 + foam * 0.32, 0.0, 1.0);
 }

@@ -1,6 +1,7 @@
 shader_type sky;
 render_mode use_half_res_pass;
 
+uniform float eclipse = 0.0;
 uniform vec3 sun_direction = vec3(-0.56, 0.53, -0.64);
 uniform vec4 horizon_color : source_color = vec4(0.66, 0.85, 0.97, 1.0);
 uniform vec4 zenith_color : source_color = vec4(0.11, 0.41, 0.78, 1.0);
@@ -62,5 +63,15 @@ void sky() {
 		air += vec3(0.32, 0.23, 0.12) * pow(sun_angle, 95.0);
 		air += vec3(3.0, 2.62, 1.95) * smoothstep(0.9994, 0.99978, sun_angle);
 		COLOR = mix(air, HALF_RES_COLOR.rgb, HALF_RES_COLOR.a);
+		if (eclipse > 0.0) {
+			vec3 dusk = mix(vec3(.64,.105,.52),vec3(.025,.003,.105),smoothstep(.0,.32,height));
+			float cloud = HALF_RES_COLOR.a;
+			vec3 thunder = mix(dusk, vec3(.064,.013,.16)*HALF_RES_COLOR.rgb, cloud);
+			thunder += vec3(.95,.26,1.3)*cloud*(1.-cloud)*2.1;
+			vec2 dome = EYEDIR.xz / (height + .22);
+			float bands = noise_value(dome*vec2(2.,11.) + vec2(TIME*.7,0.));
+			thunder += vec3(.34,.085,.59)*smoothstep(.58,.86,bands)*height;
+			COLOR = mix(COLOR,thunder,eclipse);
+		}
 	}
 }

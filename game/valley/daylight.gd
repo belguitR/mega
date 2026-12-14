@@ -1,12 +1,14 @@
 extends Node3D
 ## Single owner for sky, reflection direction, atmospheric perspective and sun motion.
+var eclipse := 0.0
+var env := Environment.new()
 var clock := 0.0
 var sun := DirectionalLight3D.new()
 var sky_mat := ShaderMaterial.new()
 var river := ShaderMaterial.new()
 
 func setup(camera: Camera3D) -> void:
-    var env := Environment.new()
+    # The combat scene modulates this environment through set_eclipse().
     sky_mat.shader = preload("res://valley/sky.gdshader")
     env.sky = Sky.new()
     env.sky.sky_material = sky_mat
@@ -46,6 +48,20 @@ func setup(camera: Camera3D) -> void:
     add_child(water)
     update_light()
 
+func set_eclipse(amount: float) -> void:
+    if is_equal_approx(eclipse, amount):
+        return
+    eclipse = clampf(amount,0,1)
+    sky_mat.set_shader_parameter("eclipse",eclipse)
+    env.ambient_light_color = Color("c2dfff").lerp(Color("ac7afc"),eclipse)
+    env.fog_light_color = Color("add5f2").lerp(Color("7645b2"),eclipse)
+    env.volumetric_fog_albedo = Color("cee6fc").lerp(Color("9a66ed"),eclipse)
+    env.glow_enabled = eclipse > 0.01
+    env.glow_intensity = eclipse * 1.15
+    env.glow_bloom = eclipse * .065
+    river.set_shader_parameter("eclipse",eclipse)
+    update_light()
+
 func advance(delta: float) -> void:
     clock = fmod(clock + delta, TAU * 2.0)
     update_light()
@@ -54,6 +70,7 @@ func update_light() -> void:
     var phase := sin(clock)
     sun.rotation_degrees = Vector3(-35 + phase*17, -58 + sin(clock*0.5)*38, 0)
     sun.light_color = Color("ffe8bb").lerp(Color("ffb976"),maxf(0,phase))
-    sun.light_energy = 1.03 - phase * 0.12
+    sun.light_color = sun.light_color.lerp(Color("bd91ff"),eclipse)
+    sun.light_energy = (1.03 - phase * 0.12) * (1.0 - .78*eclipse)
     sky_mat.set_shader_parameter("sun_direction", sun.basis.z)
     river.set_shader_parameter("sun_direction",sun.basis.z)
