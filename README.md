@@ -1,15 +1,24 @@
-# Fourfall · Wayfarer Gate
+# Fourfall · Summer Vale
 
-**Now playing** — A solo shrine with a timed spell in Godot. **Next** — Choose [terrain, castle and bridge styles](vault/images/valley-options.png) for one 3D river valley. The caster design is open. Story, leveling and multiplayer can wait.
+Double-click **Play Fourfall** on this PC or run **Play Fourfall.cmd** from File Explorer. In Godot 4.8 open game/project.godot and press F5. The landscape is built at runtime.
 
-[Visual study](vault/Visual%20study.md) · [Prototype scope](vault/Prototype.md) · [Vault](vault/Start.md)
+![Summer Vale in Godot](vault/images/summer-vale.png)
 
-## Open the game on Windows
+**Phase 1** is a free-camera art scene. The river, three-arch bridge and royal palace stay put while the landscape and vegetation change. Explore the [environment notes](vault/Valley.md) or [design vault](vault/Start.md).
 
-Double-click **Play Fourfall** on the development PC desktop, or open the repository folder in File Explorer and double-click **Play Fourfall.cmd**. Allow a few seconds for the asset import. Markdown previews may open the script as text or ignore the click.
+| Key | Action |
+| --- | --- |
+| 1–5 | Meadow, bridge, river, aerial, gate |
+| WASD, drag with left mouse | Fly and look |
+| Q / E, Shift | Down / up, faster |
+| T / H | Change sunlight / hide or show controls |
+| N / R | Next seed / reset to 427 |
 
-From PowerShell in the repository folder, run `& ".\Play Fourfall.cmd"`. For editor work, open **game/project.godot** in Godot 4.8, select **shrine.tscn** and press **F5** to play. Open **art/shrine.blend** in Blender for the editable model.
+Run `godot --headless --path game --import` then `godot --headless --path game --script verify_valley.gd` to check the environment with Godot 4.8 on PATH. Create test-results at the repository root and run `godot --path game --script verify_valley.gd -- --capture --benchmark` for five screenshots and a short 1080p render check.
 
+## Earlier shrine study
+
+Open game/shrine.tscn and press F6 to try the spell scene.
 Tap Space as the sphere shrinks and turns gold. Three successful casts release a pulse and reset the challenge. Arrow keys orbit. M toggles music.
 
 For a fresh checkout run godot --headless --path game --import then godot --headless --path game --script verify.gd with Godot 4.8 on PATH. The test checks misses, duplicate casts, completion and reset. The original Blender scene lives in art/shrine.blend. Running art/shrine.py with Blender overwrites the generated scene, render and GLB. Running tools/sound.py regenerates the audio.

@@ -6,6 +6,8 @@ Four strangers see a second sun. Three thousand years later, each wakes in a dif
 
 **Existing browser demo** — A solo, third-person Three.js exercise in one fixed training ruin. Experiment with Force and Time. The multiplayer story, regions, miracles and persistent consequences below describe the wider game.
 
+**Current build** — [[Valley]] is the Phase 1 environment. The shrine remains a separate scene.
+
 ## Read by question
 
 - Who were we, and why do strangers know our faces? [[Lore]]
