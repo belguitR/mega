@@ -10,3 +10,17 @@ The selected directions are 1A, 2A and 3A. The river, stone bridge, approach and
 - The prototype covers a bounded valley. N rebuilds it synchronously and may pause briefly. R restores the original terrain and view.
 
 Return to [[Start]].
+
+## Palace study
+
+![Lantern crown and galleries](images/palace.png)
+
+The skyline draws on the [roof terraces of Chambord](https://www.chambord.org/privatisation-et-location-d-espaces/nos-espaces-privatisables/terrasses). A high open lantern marks the destination from across the river. Stepped halls and repeated dormers give the lower roofs a different rhythm. Slate and leaded glass add detail when the camera moves close. River reflections sample visible surfaces and fade near screen boundaries.
+
+## How to change the scene
+
+- World coordinates the scene. The fixed architecture stays alive when the seed changes. A separate landscape node owns the replaceable plants, ruins and distant groves.
+- Terrain turns a seed into a height function and a mesh. The camera and object builders receive the height function so they can agree on where the ground is without knowing the noise formula.
+- Architecture groups Palace and Bridge. Both extend Masonry, which creates materials, records placement bounds and batches repeated parts. Each subclass supplies its own composition. Change the bridge arches in Bridge and the skyline in Palace.
+- Daylight owns sky, haze, sun and river shading. SurveyCamera owns viewpoints and free flight. Both can run independently of terrain generation.
+- The verification script checks the palace bounds before GPU upload and confirms that changing seeds replaces the landscape while preserving both buildings. Inspect views 1, 3 and 5 for art changes.

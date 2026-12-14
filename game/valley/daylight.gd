@@ -1,0 +1,59 @@
+extends Node3D
+## Single owner for sky, reflection direction, atmospheric perspective and sun motion.
+var clock := 0.0
+var sun := DirectionalLight3D.new()
+var sky_mat := ShaderMaterial.new()
+var river := ShaderMaterial.new()
+
+func setup(camera: Camera3D) -> void:
+    var env := Environment.new()
+    sky_mat.shader = preload("res://valley/sky.gdshader")
+    env.sky = Sky.new()
+    env.sky.sky_material = sky_mat
+    env.sky.radiance_size = Sky.RADIANCE_SIZE_64
+    env.background_mode = Environment.BG_SKY
+    env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    env.ambient_light_color = Color("c2dfff")
+    env.ambient_light_energy = 0.40
+    env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+    env.tonemap_mode = Environment.TONE_MAPPER_ACES
+    env.tonemap_exposure = 0.78
+    env.adjustment_enabled = true
+    env.adjustment_saturation = 1.13
+    env.adjustment_contrast = 1.05
+    env.ssao_enabled = true
+    env.fog_enabled = true
+    env.fog_light_color = Color("add5f2")
+    env.fog_density = 0.00132
+    env.fog_sky_affect = 0.08
+    env.volumetric_fog_enabled = true
+    env.volumetric_fog_density = 0.00027
+    env.volumetric_fog_length = 110
+    env.volumetric_fog_albedo = Color("cee6fc")
+    env.volumetric_fog_sky_affect = 0.05
+    camera.environment = env
+    sun.shadow_enabled = true
+    sun.directional_shadow_max_distance = 145
+    sun.light_angular_distance = 0.45
+    add_child(sun)
+    var water := MeshInstance3D.new()
+    var plane := PlaneMesh.new()
+    plane.size = Vector2(768, 82)
+    water.mesh = plane
+    river.shader = preload("res://valley/water.gdshader")
+    water.material_override = river
+    water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    add_child(water)
+    update_light()
+
+func advance(delta: float) -> void:
+    clock = fmod(clock + delta, TAU * 2.0)
+    update_light()
+
+func update_light() -> void:
+    var phase := sin(clock)
+    sun.rotation_degrees = Vector3(-35 + phase*17, -58 + sin(clock*0.5)*38, 0)
+    sun.light_color = Color("ffe8bb").lerp(Color("ffb976"),maxf(0,phase))
+    sun.light_energy = 1.03 - phase * 0.12
+    sky_mat.set_shader_parameter("sun_direction", sun.basis.z)
+    river.set_shader_parameter("sun_direction",sun.basis.z)

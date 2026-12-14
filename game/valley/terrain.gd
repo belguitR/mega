@@ -26,8 +26,14 @@ func height(x: float, z: float) -> float:
     ground = lerpf(ground, road, approach * (1.0 - smoothstep(100.0, 135.0, absf(z))))
     ground = lerpf(10.0, ground, smoothstep(29.0, 46.0, p.distance_to(KEEP)))
     var ridge := smoothstep(128.0, 295.0, p.length())
-    var peaks := absf(noise.get_noise_2d(x * 0.61, z * 0.61))
-    return ground + ridge * (28.0 + peaks * 115.0 + slope * 25.0) * smoothstep(20.0, 78.0, d)
+    if ridge == 0.0:
+        return ground
+    # Lower the skyline behind the palace and put the highest peaks out on its flanks.
+    var saddle := smoothstep(25.0, 190.0, absf(x - z*0.12))
+    var crest := 1.0 - absf(noise.get_noise_2d(x*0.48 + 110.0, z*0.47))
+    var scree := noise.get_noise_2d(x*1.6,z*1.6)
+    var relief := 12.0 + crest*crest*(35.0+saddle*61.0) + slope*29.0 + scree*10.0
+    return ground + ridge * relief * smoothstep(20.0, 78.0, d)
 
 # Nested spacing preserves one shared vertex at every boundary.
 func mesh() -> ArrayMesh:

@@ -3,7 +3,17 @@ extends SceneTree
 const Terrain := preload("res://valley/terrain.gd")
 
 func _initialize() -> void:
+    # A broken dependency can abort run() before it reaches quit().
+    create_timer(45.0).timeout.connect(func(): quit(1))
     run.call_deferred()
+
+# A leaked local rotation once placed entire floors beyond the east bank.
+func palace_fits(bounds: AABB) -> bool:
+    var plot := AABB(Vector3(-23, 0, -112), Vector3(46, 70, 85))
+    if not bounds.has_volume() or not plot.encloses(bounds):
+        push_error("Palace outside grounds: %s" % bounds)
+        return false
+    return true
 
 func run() -> void:
     if "--benchmark" in OS.get_cmdline_user_args():
@@ -29,8 +39,8 @@ func run() -> void:
     checks.append(scene.vegetation.get_child_count() > 0)
     print("World build ms: ", Time.get_ticks_msec()-start)
     if "--capture" in OS.get_cmdline_user_args():
-        for i in scene.VIEWS.size():
-            scene.viewpoint(i)
+        for i in scene.camera.VIEWS.size():
+            scene.camera.viewpoint(i)
             for frame in 6:
                 await RenderingServer.frame_post_draw
             var image := root.get_texture().get_image()
@@ -41,7 +51,7 @@ func run() -> void:
             checks.append(image.save_png("res://../test-results/vale%d.png" % i) == OK)
             print("View ",i," draw calls ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
     if "--benchmark" in OS.get_cmdline_user_args():
-        scene.viewpoint(0)
+        scene.camera.viewpoint(0)
         scene.set_process(true)
         await create_timer(1.0).timeout
         print("Viewport: ",root.get_texture().get_size())
@@ -49,9 +59,17 @@ func run() -> void:
         for frame in 120:
             await RenderingServer.frame_post_draw
         print("120 frames, average FPS: ",120000.0/(Time.get_ticks_msec()-begin))
+    checks.append(palace_fits(scene.buildings.palace.placement_bounds))
+    var bridge_id: int = scene.buildings.bridge.get_instance_id()
+    var landmark_id: int = scene.buildings.palace.get_instance_id()
+    var old_flora: Node3D = scene.vegetation
     scene.world_seed += 1
     scene.regenerate()
     checks.append(scene.land.height(43,72) == other.height(43,72))
+    checks.append(scene.buildings.palace.get_instance_id() == landmark_id)
+    checks.append(scene.buildings.bridge.get_instance_id() == bridge_id)
+    checks.append(not old_flora.is_inside_tree() and scene.vegetation.is_inside_tree())
+    checks.append(scene.camera.ground_height.call(43,72) == scene.land.height(43,72))
     scene.queue_free()
     await process_frame
     print("Valley checks: ",checks.count(true),"/",checks.size())

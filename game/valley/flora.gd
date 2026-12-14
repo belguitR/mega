@@ -6,7 +6,7 @@ var _rng := RandomNumberGenerator.new()
 var _height: Callable
 var _trunks: Array[Transform3D] = []
 var _crowns: Array[Transform3D] = []
-var _crown_colors: Array[Color] = []
+var _crown_variation: Array[Color] = []
 
 
 func build(height: Callable, seed_value: int) -> void:
@@ -45,39 +45,68 @@ func _oaks() -> void:
 		landmarks.append(point)
 		_oak(Vector3(point.x, _ground(point), point.y), _rng.randf_range(0.45, 1.0))
 
-	var branch := CylinderMesh.new()
-	branch.top_radius = 0.58
-	branch.bottom_radius = 1.0
-	branch.height = 1.0
-	branch.radial_segments = 8
-	branch.rings = 0
-	_batch("Oak bark", branch, _material(Color("#60442e")), _trunks)
-	var leaves := SphereMesh.new()
-	leaves.rings = 5
-	leaves.radial_segments = 10
-	var leaf_mat := ShaderMaterial.new()
-	leaf_mat.shader = preload("res://valley/flora_leaf.gdshader")
-	_batch("Oak crowns", leaves, leaf_mat, _crowns, _crown_colors)
+	var bark := CylinderMesh.new()
+	bark.top_radius = 0.53
+	bark.bottom_radius = 1.0
+	bark.height = 1.0
+	bark.radial_segments = 10
+	bark.rings = 4
+	var bark_material := ShaderMaterial.new()
+	bark_material.shader = preload("res://valley/flora_bark.gdshader")
+	_batch("Oak bark", bark, bark_material, _trunks)
+
+	var leaf_material := ShaderMaterial.new()
+	leaf_material.shader = preload("res://valley/flora_leaf.gdshader")
+	# One shared mesh, spatial batches so a close view can cull distant groves.
+	var spray := _leaf_cluster()
+	var cells: Dictionary[Vector2i, Array] = {}
+	for i in _crowns.size():
+		var origin := _crowns[i].origin
+		var cell := Vector2i((Vector2(origin.x, origin.z) / 80.0).floor())
+		if not cells.has(cell):
+			cells[cell] = []
+		cells[cell].append(i)
+	for cell in cells:
+		var transforms: Array[Transform3D] = []
+		var tints: Array[Color] = []
+		for i: int in cells[cell]:
+			transforms.append(_crowns[i])
+			tints.append(_crown_variation[i])
+		_batch("Oak foliage", spray, leaf_material, transforms, [], tints)
 
 
 func _oak(root: Vector3, size: float) -> void:
-	var fork := root + Vector3(_rng.randf_range(-0.5, 0.5), 3.2, _rng.randf_range(-0.5, 0.5)) * size
-	_branch(root - Vector3.UP * 0.3, fork, 0.64 * size)
-	var rotation := _rng.randf_range(0.0, TAU)
-	var green := Color("#688931").lerp(Color("#91aa46"), _rng.randf())
-	var darkest := green.darkened(0.2)
-	_crown(fork + Vector3.UP * 3.9 * size, Vector3(8.7, 5.3, 8.1) * size, green)
-	for index in range(5):
-		var angle := rotation + TAU * float(index) / 5.0 + _rng.randf_range(-0.2, 0.2)
+	var turn := _rng.randf_range(0.0, TAU)
+	var lean := Vector3(cos(turn), 0.0, sin(turn)) * size
+	var bend := root + lean * 0.16 + Vector3.UP * 1.6 * size
+	var fork := bend + lean * 0.58 + Vector3.UP * 1.82 * size
+	_branch(root - Vector3.UP * 0.32 * size, bend, 0.78 * size)
+	_branch(bend - Vector3.UP * 0.29 * size, fork, 0.49 * size)
+	for index in 4:
+		var outward := lean.rotated(Vector3.UP, float(index) * TAU / 4.0)
+		var foot := root + outward * _rng.randf_range(0.95, 1.4)
+		foot.y = _ground(Vector2(foot.x, foot.z)) - 0.16 * size
+		_branch(root + Vector3.UP * 0.62 * size, foot, 0.36 * size)
+
+	var warmth := _rng.randf()
+	var top := fork + (lean * 0.7 + Vector3.UP * 3.3 * size)
+	_branch(fork, top, 0.32 * size)
+	_crown(top + Vector3.UP * size, Vector3(6.7, 4.8, 6.1) * size, warmth, 0.74)
+	for index in 5:
+		var angle := turn + TAU * float(index) / 5.0 + _rng.randf_range(-0.2, 0.2)
 		var outward := Vector3(cos(angle), 0.0, sin(angle))
-		var elbow := fork + (outward * 2.1 + Vector3.UP * 1.3) * size
-		var end := elbow + (outward * 2.3 + Vector3.UP * _rng.randf_range(0.7, 2.1)) * size
-		_branch(fork - Vector3.UP * 0.38 * size, elbow, 0.31 * size)
-		_branch(elbow, end, 0.2 * size)
-		_crown(end + Vector3.UP * size, Vector3(6.7, 4.4, 6.6) * size, darkest.lerp(green, _rng.randf()))
-		var fan := outward.rotated(Vector3.UP, 0.63)
-		_crown(end + (fan * 1.15 + Vector3.UP * 2.25) * size, Vector3(4.5, 3.4, 4.3) * size, green.lightened(_rng.randf_range(0.0, 0.13)))
-		_crown(end + (outward * 1.4 + Vector3.UP * 0.3) * size, Vector3(3.9, 2.6, 4.1) * size, darkest)
+		var reach := _rng.randf_range(0.79, 1.18)
+		var start := bend.lerp(fork, _rng.randf_range(0.48, 0.92))
+		var elbow := fork + (outward * 2.0 * reach + Vector3.UP * _rng.randf_range(0.65, 1.55)) * size
+		var end := elbow + (outward * 2.0 * reach + Vector3.UP * _rng.randf_range(0.85, 2.35)) * size
+		_branch(start, elbow, 0.37 * size)
+		_branch(elbow, end, 0.22 * size)
+		var side := outward.rotated(Vector3.UP, _rng.randf_range(0.75, 1.4))
+		var prong := elbow + (side * 1.7 + outward * 0.67 + Vector3.UP * 2.16) * size
+		_branch(elbow.lerp(end, 0.25), prong, 0.17 * size)
+		_crown(end + Vector3.UP * 0.88 * size, Vector3(5.5, 3.8, 5.0) * size * reach, warmth, 0.52)
+		_crown(prong + Vector3.UP * 0.9 * size, Vector3(4.0, 3.8, 4.1) * size, warmth, 0.69)
+		_crown(end + (outward * 1.48 - side * 0.55) * size, Vector3(3.1, 2.46, 3.55) * size, warmth, 0.30)
 
 
 func _branch(start: Vector3, end: Vector3, radius: float) -> void:
@@ -88,10 +117,47 @@ func _branch(start: Vector3, end: Vector3, radius: float) -> void:
 	_trunks.append(Transform3D(basis.scaled_local(Vector3(radius, length, radius)), start.lerp(end, 0.5)))
 
 
-func _crown(at: Vector3, size: Vector3, tint: Color) -> void:
+func _crown(at: Vector3, size: Vector3, warmth: float, light: float) -> void:
 	var basis := Basis(Vector3.UP, _rng.randf_range(0.0, TAU)).rotated(Vector3.RIGHT, _rng.randf_range(-0.25, 0.25))
 	_crowns.append(Transform3D(basis.scaled_local(size), at))
-	_crown_colors.append(tint)
+	_crown_variation.append(Color(warmth, light, _rng.randf(), 1.0))
+
+
+func _leaf_cluster() -> ArrayMesh:
+	# Several sprays facing outwards build the lacy silhouette and leave gaps between twigs.
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for spray in 11:
+		var y := 1.0 - 2.0 * (spray + 0.5) / 11.0
+		var angle := spray * 2.39996
+		var radius := sqrt(1.0 - y * y)
+		var direction := Vector3(cos(angle) * radius, y, sin(angle) * radius)
+		var center := direction * _rng.randf_range(0.25, 0.44)
+		for leaf in 7:
+			var offset := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1))
+			var origin := center + offset * 0.167
+			var axis := (direction * 0.54 + offset + Vector3.UP * 0.17).normalized()
+			var cross_axis := axis.cross(Vector3.UP).normalized()
+			var lateral := cross_axis.rotated(axis, _rng.randf_range(-1.25, 1.25))
+			var length := _rng.randf_range(0.109, 0.187)
+			var tip := origin + axis * length
+			var lower := origin.lerp(tip, 0.28)
+			var upper := origin.lerp(tip, 0.65)
+			var width := length * 0.28
+			var rim: Array[Vector3] = [
+				origin, lower + lateral * width, upper + lateral * width * 0.85,
+				tip, upper - lateral * width * 0.85, lower - lateral * width,
+			]
+			var crease := origin.lerp(tip, 0.47) + lateral.cross(axis) * length * 0.08
+			var shade := _rng.randf_range(0.61, 0.95)
+			var normal := (origin.normalized() * 0.49 + Vector3.UP * 0.72).normalized()
+			for edge in rim.size():
+				var face := [rim[edge], rim[(edge + 1) % rim.size()], crease]
+				for vertex: Vector3 in face:
+					surface.set_normal(normal)
+					surface.set_color(Color(shade, 1.0 if vertex == crease else 0.0, 0.0))
+					surface.add_vertex(vertex)
+	return surface.commit()
 
 
 func _stones() -> void:
@@ -151,7 +217,7 @@ func _meadow() -> void:
 			var blooms: Array[Transform3D] = []
 			var corner := Vector2(column, row) * 42.0
 			var close := row >= 0 and row < 2 and column >= -2 and column < 1
-			var attempts := 7400 if close else 440
+			var attempts := 8100 if close else 750
 			var patch := corner + Vector2(_rng.randf_range(5.0, 37.0), _rng.randf_range(5.0, 37.0))
 			for index in range(attempts):
 				var point := corner + Vector2(_rng.randf_range(0.0, 42.0), _rng.randf_range(0.0, 42.0))
@@ -159,10 +225,10 @@ func _meadow() -> void:
 					continue
 				if sin(point.x * 0.35 + point.y * 0.17) + cos(point.y * 0.47) < -1.05:
 					continue
-				var size := _rng.randf_range(0.67, 1.27)
+				var size := _rng.randf_range(0.67, 1.35)
 				blades.append(_plant(point, size))
 				warmth.append(Color(_rng.randf(), 0.0, 0.0))
-				if point.distance_squared_to(Vector2(-16,47)) < 22 or (point.distance_squared_to(patch) < 68.0 and _rng.randf() < 0.27) or (close and index % 34 == 0):
+				if point.distance_squared_to(Vector2(-16,47)) < 22 or (point.distance_squared_to(patch) < 68.0 and _rng.randf() < 0.39) or (close and index % 24 == 0):
 					blooms.append(_plant(point, size*1.42))
 			_batch("Meadow grass", grass, grass_material, blades, [], warmth, false)
 			_batch("Wildflower clusters", flowers, flower_material, blooms, [], [], false)
@@ -176,12 +242,12 @@ func _plant(point: Vector2, size: float) -> Transform3D:
 func _grass_mesh() -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for blade in range(5):
-		var angle := float(blade) * TAU / 5.0
+	for blade in range(6):
+		var angle := float(blade) * TAU / 6.0
 		var radial := Vector3(cos(angle), 0.0, sin(angle))
-		var side := radial.cross(Vector3.UP) * _rng.randf_range(0.038, 0.062)
+		var side := radial.cross(Vector3.UP) * _rng.randf_range(0.023, 0.046)
 		var root := radial * _rng.randf_range(0.04, 0.11)
-		var tip := root + Vector3.UP * _rng.randf_range(0.25, 0.65) + radial * _rng.randf_range(0.14, 0.35)
+		var tip := root + Vector3.UP * _rng.randf_range(0.29, 0.77) + radial * _rng.randf_range(0.14, 0.35)
 		var mid := root.lerp(tip, 0.52) - radial * 0.045
 		for vertex: Vector3 in [root - side, root + side, mid + side, root - side, mid + side, mid - side, mid - side, mid + side, tip]:
 			surface.set_normal(Vector3.UP)
@@ -198,12 +264,12 @@ func _flower_mesh() -> ArrayMesh:
 		var top := stem_root * 2.0 + Vector3.UP * _rng.randf_range(0.43, 0.69)
 		var width := Vector3(cos(angle + PI / 2.0), 0.0, sin(angle + PI / 2.0)) * 0.012
 		_triangle(surface, stem_root - width, stem_root + width, top, Color("#6a853a"))
-		var petal_color := Color("#fff4d2") if stem % 3 != 0 else Color("#f4ca59")
+		var petal_color := Color("#fff4d2") if stem < 2 else Color("#e7a752") if stem == 2 else Color("#a3a7df")
 		for petal in range(6):
 			var spread := angle + float(petal) * TAU / 6.0
 			var radial := Vector3(cos(spread), 0.0, sin(spread))
 			var side := radial.cross(Vector3.UP) * 0.025
-			var outer := top + radial * 0.082 + Vector3.UP * 0.018
+			var outer := top + radial * 0.10 + Vector3.UP * 0.018
 			_triangle(surface, top + side, outer, top - side, petal_color)
 			_triangle(surface, top + Vector3.UP * 0.019, top + radial * 0.029, top + radial.rotated(Vector3.UP, -TAU / 6.0) * 0.029, Color("#e4a734"))
 	return surface.commit()
