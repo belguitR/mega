@@ -1,6 +1,6 @@
 # Prototype
 
-Build a solo sandbox at full power. Keep the existing browser demo as a reference. Godot 4 with typed GDScript and Blender is the proposed next workflow, pending agreement. The original web target remains a platform decision.
+Build a solo sandbox at full power. Keep the existing browser demo as a reference. Godot 4.8 with typed GDScript and Blender 4.5 LTS is the active native PC workflow. Prioritize model quality, shaders and sound. See [[Visual study]] for the first interactive asset.
 
 ## Place and art
 

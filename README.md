@@ -1,4 +1,11 @@
-# Fourfall · Sunspire Hollow
+# Fourfall · Wayfarer Gate
+
+[Visual study](vault/Visual%20study.md) · [Prototype scope](vault/Prototype.md) · [Vault](vault/Start.md)
+
+Run **Play Fourfall.cmd** on this PC or import game/project.godot in Godot 4.8 and press F5. Tap Space as the sphere shrinks and turns gold. Three successful casts release a pulse and reset the challenge. Arrow keys orbit. M toggles music.
+
+For a fresh checkout run godot --headless --path game --import then godot --headless --path game --script verify.gd with Godot 4.8 on PATH. The test checks misses, duplicate casts, completion and reset. The original Blender scene lives in art/shrine.blend. Running art/shrine.py with Blender overwrites the generated scene, render and GLB. Running tools/sound.py regenerates the audio.
+## Earlier web demo · Sunspire Hollow
 
 [Open the design vault](vault/Start.md) or open the vault folder in Obsidian. The story follows four displaced gods. The first build is a solo training exercise with two borrowed powers. Campaign structure, online hosting and competitive play remain open.
 

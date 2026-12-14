@@ -13,3 +13,4 @@
 - Run checks after changes. Report commands, outcomes and gaps. Never mark untested code complete. For documentation-only edits run git diff --check and verify changed references.
 
 - After each completed change, verify it, commit the intended files and push to the tracked GitHub branch. Check the remote result. Keep unrelated work out of commits.
+Use an explicit model and effort per delegated task where available. Default to low-cost agents for narrow checks. Give a soft token budget and short report limit. Preserve quality for visual work and cross-system decisions.
