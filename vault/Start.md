@@ -2,7 +2,9 @@
 
 Four strangers see a second sun. Three thousand years later, each wakes in a different corner of a world that once worshipped them.
 
-**First playable target** — A solo, third-person Three.js exercise in one fixed training ruin. Experiment with Force and Time. The multiplayer story, regions, miracles and persistent consequences below describe the wider game.
+**Current scope** — [[Prototype]] takes priority over earlier ideas. Story, progression and multiplayer are on hold.
+
+**Existing browser demo** — A solo, third-person Three.js exercise in one fixed training ruin. Experiment with Force and Time. The multiplayer story, regions, miracles and persistent consequences below describe the wider game.
 
 ## Read by question
 

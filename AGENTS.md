@@ -11,3 +11,5 @@
 - Every behavior change needs automated tests for normal and edge cases. Reproduce bugs with a failing regression test before fixing them. Test integration boundaries and smoke-test changed user journeys. Cover disconnects, duplicate commands and hidden information when relevant.
 - With the first executable code, provide a single documented check command and run it in CI on pushes and pull requests. Include formatting, lint, applicable type checks, tests and build.
 - Run checks after changes. Report commands, outcomes and gaps. Never mark untested code complete. For documentation-only edits run git diff --check and verify changed references.
+
+- After each completed change, verify it, commit the intended files and push to the tracked GitHub branch. Check the remote result. Keep unrelated work out of commits.
