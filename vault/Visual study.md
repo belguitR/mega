@@ -25,3 +25,17 @@ Blender source and GLB export share the same geometry. Studio lighting and proce
 3. Compare a quick close-range action with a sustained spell. Give each a distinct silhouette, motion, contact sound and recovery. Keep the target visible throughout.
 
 Return to [[Prototype]].
+
+## Valley choices
+
+![Terrain, castle and bridge concept pairs](images/valley-options.png)
+
+Choose one per row. These are concepts for the next 3D scene. The playable build still opens at the shrine.
+
+| Feature | A | B |
+| --- | --- | --- |
+| 1 Terrain | Rolling meadows and oaks | Steep highlands and waterfalls |
+| 2 Castle | Limestone palace with copper spires | Basalt citadel with a split halo |
+| 3 Bridge | Mossy stone arches | Floating slabs with luminous seams |
+
+Keep the river route, crossing and castle site fixed. Let a seed vary smaller landforms, trees, grass and rocks. Compare the view from eye level and above. Test slope-based ground materials, wind, water and distance haze. Model the caster in Blender after the character brief.

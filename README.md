@@ -1,5 +1,7 @@
 # Fourfall · Wayfarer Gate
 
+**Now playing** — A solo shrine with a timed spell in Godot. **Next** — Choose [terrain, castle and bridge styles](vault/images/valley-options.png) for one 3D river valley. The caster design is open. Story, leveling and multiplayer can wait.
+
 [Visual study](vault/Visual%20study.md) · [Prototype scope](vault/Prototype.md) · [Vault](vault/Start.md)
 
 ## Open the game on Windows
