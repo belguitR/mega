@@ -21,3 +21,4 @@ jobs:
           "$engine" --headless --path game --script verify_valley.gd
           "$engine" --headless --path game --script verify.gd
           "$engine" --headless --path game --script verify_combat.gd
+          "$engine" --headless --path game --script verify_fire.gd

@@ -2,6 +2,7 @@ extends Node3D
 ## Compose stable landmarks once. Only regenerate the seed-dependent landscape.
 const Terrain := preload("res://valley/terrain.gd")
 const DEFAULT_SEED := 427
+signal rebuilt
 
 var world_seed := DEFAULT_SEED
 var land: Terrain
@@ -11,6 +12,7 @@ var buildings := preload("res://valley/architecture.gd").new()
 var terrain := MeshInstance3D.new()
 var vegetation: Node3D
 var landscape: Node3D
+var ruins: Node3D
 var help := Label.new()
 
 func _ready() -> void:
@@ -23,6 +25,9 @@ func _ready() -> void:
     add_child(terrain)
     add_child(buildings)
     buildings.build()
+    var flock := preload("res://valley/swifts.gd").new()
+    flock.name = "Swifts"
+    add_child(flock)
     regenerate()
     camera.viewpoint(0)
     _setup_controls()
@@ -53,12 +58,14 @@ func regenerate() -> void:
     vegetation = plants
     landscape.add_child(plants)
     plants.build(land.height, world_seed)
-    var ruins := preload("res://valley/ruins.gd").new()
+    var columns := preload("res://valley/ruins.gd").new()
+    ruins = columns
     landscape.add_child(ruins)
-    ruins.build(land.height)
+    columns.build(land.height)
     var grove := preload("res://valley/foothills.gd").new()
     landscape.add_child(grove)
     grove.build(land.height, world_seed)
+    rebuilt.emit()
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:

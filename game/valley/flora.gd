@@ -328,6 +328,8 @@ func _batch(label: String, mesh: Mesh, material: Material, transforms: Array[Tra
 	var instance := MultiMeshInstance3D.new()
 	instance.name = label
 	instance.multimesh = multimesh
+	if label == "Field stones":
+		instance.set_meta("placements", transforms)
 	instance.material_override = material
 	if not shadows:
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

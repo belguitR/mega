@@ -84,6 +84,7 @@ func _flush() -> void:
 			multi.set_instance_transform(index, batch["transforms"][index])
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = multi
+		node.set_meta("placements", batch["transforms"])
 		node.material_override = _materials[key.y]
 		add_child(node)
 	_batches.clear()

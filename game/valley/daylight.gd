@@ -35,6 +35,9 @@ func setup(camera: Camera3D) -> void:
     env.volumetric_fog_sky_affect = 0.05
     camera.environment = env
     sun.shadow_enabled = true
+    sun.directional_shadow_split_1 = .06
+    sun.shadow_normal_bias = .55
+    sun.shadow_bias = .035
     sun.directional_shadow_max_distance = 145
     sun.light_angular_distance = 0.45
     add_child(sun)

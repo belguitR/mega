@@ -55,7 +55,7 @@ func run() -> void:
     if "--capture" in OS.get_cmdline_user_args():
         await RenderingServer.frame_post_draw
         root.get_texture().get_image().save_png("res://../test-results/break.png")
-    await create_timer(1.6).timeout
+    await create_timer(3.55).timeout
     checks.append(tree.landing_point().distance_to(tree.root)>1.0)
     if "--capture" in OS.get_cmdline_user_args():
         await RenderingServer.frame_post_draw

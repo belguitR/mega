@@ -1,16 +1,21 @@
-# Fourfall · Gravity training
+# Fourfall · Sunfire
 
-Double-click **Play Fourfall** or press F5 in the Godot project. Move with WASD. Hold the right mouse button and drag to orbit. Point at the sentinel or a meadow oak and hold left until the target label says Ready, then release. Tap for a glancing hit. Escape cancels a charge. R restores targets. V toggles the survey camera.
+Double-click **Play Fourfall** or press F5 in Godot. One caster has two spells. Move with WASD, drag with the right mouse button to orbit and aim with the pointer. Escape cancels, R resets the scene and V toggles survey mode.
 
-Hold for 1.65 seconds to see the full eclipse. The camera pulls back while an initially selected target stays locked until you move the mouse or character. The sky and river fade back to daylight on release. Oaks fracture, topple and settle using sampled terrain height. The fallen wood remains visible until reset or regeneration. It has no collision.
+- **2 · Sunfire** — Hold left to channel a growing beam. Sweep across the meadow or keep it on a target to break it. Release stops the beam immediately. Quick taps retain some heat.
+- **1 · Gravity** — Hold left for up to 1.65 seconds to eclipse the sky. Release when ready. The camera pulls back while the selected target stays locked until you move the mouse or character.
+
+![Sunfire in Godot](vault/images/fire.png)
+
+Training coordinates input and aiming. Actor builds the caster and sentinel in Godot. Fire owns the beam, light and audio. Oak transfers tree motion to rigid bodies on impact. Destruction builds collision shapes from shared scenery batches and limits loose masonry to 90 fragments.
+
+Meadow oaks, field stones, ruin pillars and selected palace and bridge pieces break. The sentinel falls as one body. Terrain, large foundations, bridge arches and distant conifers stay intact. The caster still walks by terrain height and can pass through debris.
 
 ![Fallen oak](vault/images/fallen.png)
 
 ![Gravity training in Godot](vault/images/gravity.png)
 
-Training coordinates input, movement and the cast. Actor builds and animates the two characters. Aim finds the nearest target along the mouse ray using approximate hit volumes and terrain height. Magic owns the shader, effects and synthesized spatial audio. Oak tracks an individual tree's slots inside shared rendering batches. Distant conifers, structures and rocks are scenery. Walls do not block spells yet.
-
-After asset import run `godot --headless --path game --script verify_combat.gd` to test both charge states and target removal.
+After import run `godot --headless --path game --script verify_fire.gd` and `godot --headless --path game --script verify_combat.gd` for the spell checks.
 
 ## Summer Vale · survey mode
 ![Summer Vale in Godot](vault/images/summer-vale.png)

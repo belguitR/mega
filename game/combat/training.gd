@@ -3,9 +3,16 @@ extends Node3D
 const Actor := preload("res://combat/actor.gd")
 const Oak := preload("res://combat/oak.gd")
 const CHARGE_TIME := 1.65
-const FALL_TIME := 2.2
-const LANDING_FRACTION := Oak.IMPACT
-const HELP := "WASD  Move     Right drag  Orbit     Hold left  Gather     Release  Cast     R  Reset     V  Survey"
+const HELP := "1  Gravity     2  Fire     Hold left  Cast     WASD  Move     Right drag  Orbit     R  Reset     V  Survey"
+const Destruction := preload("res://combat/destruction.gd")
+var destruction: Destruction
+var fire := preload("res://combat/fire.gd").new()
+var use_fire := false
+var burning := false
+var heat := 0.0
+var exposure := 0.0
+var contact_id := 0
+var surface: StaticBody3D
 @onready var valley := $Valley
 @onready var camera: Camera3D = valley.camera
 var hero := Actor.new()
@@ -30,7 +37,7 @@ var notice := 0.0
 var recovery := 0.0
 
 func _ready() -> void:
-    get_window().title = "Fourfall - Gravity Eclipse"
+    get_window().title = "Fourfall - Sunfire"
     valley.set_process(false)
     valley.set_process_unhandled_input(false)
     valley.help.text = HELP
@@ -39,6 +46,9 @@ func _ready() -> void:
     add_child(rival)
     rival.build(true)
     add_child(magic)
+    add_child(fire)
+    valley.rebuilt.connect(_build_physics)
+    _build_physics()
     add_child(timber)
     add_child(stones)
     hero.position = on_land(0,44)
@@ -62,6 +72,26 @@ func _ready() -> void:
     hero.pose(0,false,0)
     rival.pose(0,false,0)
 
+func _build_physics() -> void:
+    destruction = Destruction.new()
+    valley.landscape.add_child(destruction)
+    destruction.setup(valley)
+
+func cancel() -> void:
+    fire.stop()
+    burning = false
+    charging = false
+    charge = 0
+    heat = 0
+    exposure = 0
+    anchor = Vector2.INF
+    magic.gather(hero.tip(),0)
+    stones.hide()
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
+        cancel()
+
 func on_land(x: float,z: float) -> Vector3:
     var h: float = valley.land.height(x,z)
     if absf(x)<4.4 and absf(z)<=27:
@@ -79,16 +109,16 @@ func follow() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
     if event.is_action_pressed("ui_cancel"):
-        magic.gather(hero.tip(),0)
-        stones.hide()
-        charging = false
-        charge = 0
-        anchor = Vector2.INF
+        cancel()
     if event is InputEventKey and event.pressed and not event.echo:
+        if not survey and event.keycode in [KEY_1,KEY_2]:
+            cancel()
+            use_fire = event.keycode == KEY_2
+            notice = 0
         if event.keycode == KEY_R:
             get_tree().reload_current_scene()
             return
-        if event.keycode == KEY_V and not charging and flight<=0:
+        if event.keycode == KEY_V and not charging and not burning and flight<=0:
             survey = not survey
             valley.set_process_unhandled_input(survey)
             if survey:
@@ -105,10 +135,15 @@ func _unhandled_input(event: InputEvent) -> void:
         yaw -= event.relative.x*.006
         pitch = clampf(pitch+event.relative.y*.004,-.18,.88)
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+        if use_fire:
+            burning = event.pressed and flight<=0
+            if not burning:
+                fire.stop()
+            return
         if event.pressed and flight<=0:
             anchor = Vector2.INF
             target(event.position)
-            anchor = event.position if aim.oak or aim.npc else Vector2.INF
+            anchor = event.position if aim.oak or aim.npc or surface else Vector2.INF
             charging = true
             charge = 0
         elif not event.pressed and charging:
@@ -122,6 +157,15 @@ func target(pixel: Vector2) -> void:
     anchor = Vector2.INF
     aim.pick(camera.project_ray_origin(pixel),camera.project_ray_normal(pixel),valley.land.height,valley.vegetation.oaks,rival)
 
+    surface = null
+    var ray := PhysicsRayQueryParameters3D.create(camera.global_position, aim.point, 1)
+    var hit := camera.get_world_3d().direct_space_state.intersect_ray(ray)
+    if not hit.is_empty():
+        surface = hit.collider
+        aim.point = hit.position
+        aim.oak = null
+        aim.npc = false
+
 func release_spell() -> void:
     charging = false
     recovery = charge
@@ -132,14 +176,16 @@ func release_spell() -> void:
     magic.gather(source,0)
     stones.hide()
     magic.shoot(source,end,flight,charge)
-    get_tree().create_timer(flight).timeout.connect(impact.bind(aim.oak,aim.npc,end,charge))
+    get_tree().create_timer(flight).timeout.connect(impact.bind(aim.oak,aim.npc,end,charge,surface))
     charge = 0
 
-func impact(tree: Oak, npc: bool, point: Vector3, strength: float) -> void:
+func impact(tree: Oak, npc: bool, point: Vector3, strength: float, body: StaticBody3D = null) -> void:
     notice = 1.1
     shake = .09*strength
     if not npc and not tree:
-        status.text = "Aim at the sentinel or an oak"
+        if strength >= .8 and is_instance_valid(body):
+            destruction.hit(body,point,hero.position.direction_to(point))
+        status.text = "Gravity" if not use_fire else "Sunfire"
         return
     if strength < .8:
         status.text = "Glancing hit   ·   Hold until charged"
@@ -149,26 +195,14 @@ func impact(tree: Oak, npc: bool, point: Vector3, strength: float) -> void:
             flash.tween_property(rival,"rotation:x",0.0,.25)
         return
     if tree:
-        tree.destroyed = true
-        # A glancing impact adds lateral torque. Show the crown moving across the view.
-        var radial := hero.position.direction_to(tree.root)
-        var deflection := clampf(radial.cross(point-tree.root).y*.24,-.58,.58)
-        var away := radial.rotated(Vector3.UP,deflection)
-        tree.fall(0,away,_landing_height)
-        tree.show_fracture(valley.vegetation)
+        var push := hero.position.direction_to(point)
+        push.y = .12
+        tree.fell(valley.vegetation, point, push.normalized()*34.0*pow(tree.size,3), _land)
         timber.burst(tree.root+Vector3.UP*tree.size,false)
-        var fall: Tween = valley.vegetation.create_tween()
-        fall.tween_method(tree.fall.bind(away,_landing_height),0.0,1.0,FALL_TIME)
-        fall.parallel().tween_callback(_land.bind(tree.landing_point())).set_delay(FALL_TIME*LANDING_FRACTION)
         status.text = "Oak felled"
     else:
         status.text = "Sentinel defeated   ·   R to restore"
-        var vanish := create_tween()
-        vanish.tween_property(rival,"scale",Vector3.ONE*.001,.36).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-        vanish.tween_callback(rival.hide)
-
-func _landing_height(x: float,z: float) -> float:
-    return maxf(0,on_land(x,z).y)
+        destruction.knock_down(rival,hero.position.direction_to(point))
 
 func _land(point: Vector3) -> void:
     timber.burst(point,true)
@@ -190,7 +224,7 @@ func _process(delta: float) -> void:
         float(Input.is_key_pressed(KEY_S))-float(Input.is_key_pressed(KEY_W))).normalized().rotated(Vector3.UP,yaw)
     if not move.is_zero_approx():
         anchor = Vector2.INF
-    var next := hero.position+move*delta*(2.0 if charging else 6.0)
+    var next := hero.position+move*delta*(2.0 if charging or burning else 6.0)
     var ground := on_land(next.x,next.z)
     if ground.y>.3 and absf(ground.y-hero.position.y)<.8 and absf(next.x)<125 and absf(next.z)<125 and not (absf(next.x)<21 and next.z< -65 and next.z> -108):
         hero.position = ground
@@ -199,7 +233,7 @@ func _process(delta: float) -> void:
 
 func update_aim(cursor: Vector2, delta: float, move: Vector3) -> void:
     target(cursor)
-    var direction := aim.point-hero.position if charging else (Vector3.FORWARD.rotated(Vector3.UP,yaw) if move.is_zero_approx() else move)
+    var direction := aim.point-hero.position if charging or burning else (Vector3.FORWARD.rotated(Vector3.UP,yaw) if move.is_zero_approx() else move)
     hero.rotation.y = lerp_angle(hero.rotation.y,atan2(-direction.x,-direction.z),minf(delta*14,1))
     if charging:
         charge = minf(1,charge+delta/CHARGE_TIME)
@@ -207,12 +241,37 @@ func update_aim(cursor: Vector2, delta: float, move: Vector3) -> void:
         valley.lighting.set_eclipse(pullback)
         follow()
     recovery = move_toward(recovery,0.0,delta*4.8)
-    hero.pose(elapsed,not move.is_zero_approx(),maxf(recovery,charge))
+    if not burning:
+        heat = move_toward(heat,0,delta*.38)
+        exposure = move_toward(exposure,0,delta*.65)
+    if burning:
+        hero.beam_pose(elapsed,not move.is_zero_approx())
+        channel(delta)
+    else:
+        hero.pose(elapsed,not move.is_zero_approx(),maxf(recovery,charge))
     magic.gather(hero.tip(),charge)
     stones.draw_pull(hero.position,magic.charge_center(hero.tip(),charge),charge,elapsed)
     var mark := camera.unproject_position(aim.point) if charging and anchor.is_finite() else cursor
     focus.position = mark-Vector2(18,19)
     focus.modulate = Color("e5b3ff") if aim.npc or aim.oak else Color.WHITE
-    if charging or notice<=0:
+    if use_fire:
+        focus.modulate = Color("ffc060")
+        status.text = "Sunfire   ·   %d%%" % int(100*heat) if burning else "Sunfire   ·   Hold to channel"
+    elif charging or notice<=0:
         var nameplate := "Sentinel" if aim.npc else ("Oak" if aim.oak else "Gravity")
         status.text = nameplate + ("   ·   Ready" if charge>=.8 else "   ·   %d%%" % int(charge*125) if charging else "")
+
+func channel(delta: float) -> void:
+    heat = minf(1,heat+delta*.52)
+    var contact: Object = aim.oak if aim.oak else (rival if aim.npc else surface)
+    var id := contact.get_instance_id() if is_instance_valid(contact) else 0
+    if contact_id != id:
+        exposure = 0
+        contact_id = id
+    fire.burn(hero.tip(),aim.point,.12+.88*heat,id!=0)
+    if id == 0:
+        return
+    exposure += delta*(.4+heat*1.6)
+    if exposure >= (.95 if aim.oak or aim.npc else .54):
+        exposure = 0
+        impact(aim.oak,aim.npc,aim.point,1.0,surface)
