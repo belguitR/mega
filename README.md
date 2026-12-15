@@ -1,5 +1,7 @@
 # Fourfall · Sunfire
 
+The next environment is a fixed, handcrafted valley. [Review the three Fallen Sanctuary concepts](vault/Sanctuary.md) before the Godot build begins.
+
 Double-click **Play Fourfall** or press F5 in Godot. One caster has two spells. Move with WASD, drag with the right mouse button to orbit and aim with the pointer. Escape cancels, R resets the scene and V toggles survey mode.
 
 - **2 · Sunfire** — Hold left to channel a growing beam. Sweep across the meadow or keep it on a target to break it. The plume reaches full width in about two seconds. Above 80% heat, impacts also fracture loose stone nearby. Release stops the beam immediately. Quick taps retain some heat.
