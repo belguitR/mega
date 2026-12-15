@@ -271,7 +271,9 @@ func channel(delta: float) -> void:
     fire.burn(hero.tip(),aim.point,.12+.88*heat,id!=0)
     if id == 0:
         return
-    exposure += delta*(.4+heat*1.6)
-    if exposure >= (.95 if aim.oak or aim.npc else .54):
+    exposure += delta*(.12+heat*heat*2.88)
+    if exposure >= (2.55 if aim.oak or aim.npc else 1.15):
         exposure = 0
         impact(aim.oak,aim.npc,aim.point,1.0,surface)
+        if heat >= .8:
+            destruction.blast(aim.point,hero.tip().direction_to(aim.point),heat)

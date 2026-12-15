@@ -52,6 +52,19 @@ func _solid(bounds: AABB) -> StaticBody3D:
     objects.append(body)
     return body
 
+# Break nearby loose stone at the end of the flame without scanning the whole valley.
+func blast(at: Vector3, direction: Vector3, heat: float) -> void:
+    var sphere := SphereShape3D.new()
+    sphere.radius = heat*1.85
+    var query := PhysicsShapeQueryParameters3D.new()
+    query.shape = sphere
+    query.transform = Transform3D(Basis.IDENTITY,at)
+    query.collision_mask = 1
+    for result in get_world_3d().direct_space_state.intersect_shape(query,12):
+        var part: StaticBody3D = result.collider
+        if part.get_meta("kind","") in ["Rock","Masonry","Pillar"]:
+            hit(part,at,direction)
+
 func hit(body: StaticBody3D, at: Vector3, direction: Vector3) -> void:
     if not is_instance_valid(body) or body.is_queued_for_deletion():
         return
@@ -74,32 +87,101 @@ func hit(body: StaticBody3D, at: Vector3, direction: Vector3) -> void:
     body.queue_free()
     var count := clampi(ceili(bounds.length()*1.7),4,12)
     var tint := Color("958374") if kind=="Rock" else Color("d7bd92")
+    var seeds: Array[Vector3] = []
+    var rng := RandomNumberGenerator.new()
+    rng.seed = int(center.x * 1009.0 + center.y * 917.0 + center.z * 1013.0)
     for i in count:
-        var offset := Vector3(sin(i*3.71), cos(i*1.5), sin(i*2.7+.3))
-        _chunk(center + offset*bounds*.32, offset+direction*2.2+Vector3.UP*2.4,
-            clampf(bounds.length()*.11,.12,.52),tint)
+        seeds.append(Vector3(rng.randf_range(-.42,.42),rng.randf_range(-.42,.42),rng.randf_range(-.42,.42)))
+    for i in count:
+        var cell := _fracture_cell(seeds,i)
+        if cell.size() < 4:
+            continue
+        var points := PackedVector3Array()
+        for face in cell:
+            for point in face:
+                points.append(point*bounds)
+        _chunk_poly(center,cell,points,bounds,seeds[i]*3.2 + direction*2.2 + Vector3.UP*2.4,tint)
 
-func _chunk(pos: Vector3, velocity: Vector3, scale_factor: float, color: Color) -> void:
+func _fracture_cell(seeds: Array[Vector3], index: int) -> Array:
+    # Clip in a unit cube so even thin wall sections contain every seed.
+    var faces: Array = []
+    for axis: Vector3 in [Vector3.RIGHT,Vector3.UP,Vector3.BACK]:
+        var tangent := Vector3.UP if axis != Vector3.UP else Vector3.RIGHT
+        var across := axis.cross(tangent)
+        for side in [-1,1]:
+            var face: Array[Vector3] = []
+            for uv in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
+                face.append((axis*side+tangent*uv.x+across*uv.y)*.5)
+            faces.append(face)
+    for j in seeds.size():
+        if j == index: continue
+        var normal: Vector3 = seeds[j]-seeds[index]
+        var limit := (seeds[j].length_squared()-seeds[index].length_squared())*.5
+        var next: Array = []
+        var cap: Array[Vector3] = []
+        for face in faces:
+            var clipped: Array[Vector3] = []
+            for k in face.size():
+                var a: Vector3 = face[k]; var b: Vector3 = face[(k+1)%face.size()]
+                var da := normal.dot(a)-limit; var db := normal.dot(b)-limit
+                if da <= 0: clipped.append(a)
+                if (da < 0 and db > 0) or (da > 0 and db < 0):
+                    var p := a.lerp(b,da/(da-db)); clipped.append(p); cap.append(p)
+            if clipped.size() >= 3: next.append(clipped)
+        if cap.size() >= 3:
+            var mid := Vector3.ZERO
+            for p in cap: mid += p
+            mid /= cap.size()
+            var axis := normal.normalized(); var u := axis.cross(Vector3.UP).normalized()
+            if u.length_squared() < .01: u = axis.cross(Vector3.RIGHT).normalized()
+            cap.sort_custom(func(a: Vector3,b: Vector3): return atan2((a-mid).dot(u.cross(axis)),(a-mid).dot(u)) < atan2((b-mid).dot(u.cross(axis)),(b-mid).dot(u)))
+            next.append(cap)
+        faces = next
+    return faces
+
+func _chunk_poly(center: Vector3, faces: Array, points: PackedVector3Array,
+        bounds: Vector3, velocity: Vector3, color: Color) -> void:
     if rubble.size() >= MAX_DEBRIS:
         rubble.pop_front().queue_free()
+    var pivot := Vector3.ZERO
+    for p in points:
+        pivot += p
+    pivot /= points.size()
+    for i in points.size():
+        points[i] = (points[i]-pivot)*.96
     var body := RigidBody3D.new()
     body.collision_layer = 2
     body.collision_mask = 3
+    var shape := ConvexPolygonShape3D.new()
+    shape.points = points
+    var collision := CollisionShape3D.new()
+    collision.shape = shape
+    body.add_child(collision)
+    var surface := SurfaceTool.new()
+    surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    for face in faces:
+        var a: Vector3 = (face[0]*bounds-pivot)*.96
+        for i in range(1,face.size()-1):
+            var b: Vector3 = (face[i]*bounds-pivot)*.96
+            var c: Vector3 = (face[i+1]*bounds-pivot)*.96
+            var normal := (c-a).cross(b-a).normalized()
+            if normal.is_zero_approx():
+                continue
+            var reverse := normal.dot(a)<0
+            surface.set_normal(-normal if reverse else normal)
+            surface.add_vertex(a)
+            surface.add_vertex(c if reverse else b)
+            surface.add_vertex(b if reverse else c)
     var mesh := MeshInstance3D.new()
-    var brick := BoxMesh.new()
-    brick.size = Vector3(1,.67,.86)*scale_factor
+    mesh.mesh = surface.commit()
     var material := StandardMaterial3D.new()
     material.albedo_color = color
-    brick.material = material
-    mesh.mesh = brick
-    var shape := CollisionShape3D.new()
-    shape.shape = brick.create_convex_shape()
-    body.add_child(shape)
+    mesh.material_override = material
     body.add_child(mesh)
-    body.position = pos
+    body.position = center+pivot
     add_child(body)
     body.linear_velocity = velocity
-    body.angular_velocity = velocity.rotated(Vector3.UP,1.3)*2
+    body.angular_velocity = velocity.cross(Vector3.UP)*2
     rubble.append(body)
 
 func knock_down(actor: Node3D, direction: Vector3) -> void:

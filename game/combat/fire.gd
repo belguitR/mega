@@ -2,8 +2,8 @@ extends Node3D
 
 const STREAM := preload("res://combat/fire_stream.gdshader")
 const FLARE := preload("res://combat/fire_flare.gdshader")
-const STREAM_EMBERS := 58
-const IMPACT_EMBERS := 44
+const STREAM_EMBERS := 72
+const IMPACT_EMBERS := 40
 const LOOP_RATE := 22050
 const LOOP_LENGTH := LOOP_RATE * 2
 
@@ -22,25 +22,25 @@ var age := 0.0
 
 
 func _ready() -> void:
-    var ribbons := SurfaceTool.new()
-    ribbons.begin(Mesh.PRIMITIVE_TRIANGLES)
-    for plane in range(3):
-        var side := Vector3.RIGHT.rotated(Vector3.BACK, plane * PI / 3.0)
-        for step in range(32):
-            for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1),
-                    Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-                var t := (step + corner.y) / 32.0
-                ribbons.set_uv(Vector2(corner.x, t))
-                ribbons.set_color(Color(plane / 3.0, 1, 1))
-                ribbons.add_vertex(side * (corner.x * 2.0 - 1.0) * 0.85 + Vector3.BACK * t)
-    stream_node.mesh = ribbons.commit()
+    stream_node.mesh = BoxMesh.new()
+    var noise := FastNoiseLite.new()
+    noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+    noise.fractal_type = FastNoiseLite.FRACTAL_NONE
+    noise.frequency = 0.17
+    var turbulence := NoiseTexture3D.new()
+    turbulence.width = 48
+    turbulence.height = 48
+    turbulence.depth = 48
+    turbulence.noise = noise
+    turbulence.seamless = true
     stream_material.shader = STREAM
+    stream_material.set_shader_parameter("turbulence", turbulence)
     stream_node.material_override = stream_material
     stream_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(stream_node)
 
-    _setup_flare(hand, 1.5)
-    _setup_flare(impact, 3.4)
+    _setup_flare(hand, 0.95)
+    _setup_flare(impact, 6.0)
     for light: OmniLight3D in [hand_light, impact_light]:
         light.light_color = Color("ff8042")
         light.omni_range = 4.5
@@ -53,8 +53,8 @@ func _ready() -> void:
     material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
     material.vertex_color_use_as_albedo = true
     material.emission_enabled = true
-    material.emission = Color("ad3e0a")
-    material.emission_energy_multiplier = 1.6
+    material.emission = Color("933600")
+    material.emission_energy_multiplier = 0.6
     mesh.material = material
     embers.multimesh = MultiMesh.new()
     embers.multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -104,27 +104,31 @@ func burn(origin: Vector3, end: Vector3, power: float, hits_surface: bool = true
     var cross_axis := Vector3.UP if absf(axis.y) < 0.97 else Vector3.RIGHT
     var across := cross_axis.cross(axis).normalized()
     var frame := Basis(across, axis.cross(across), axis)
+    var radius := lerpf(0.20, 3.2, pow(power, 1.6))
     stream_node.global_transform = Transform3D(frame, origin)
-    stream_node.custom_aabb = AABB(Vector3(-1, -1, -0.1), Vector3(2, 2, reach + 0.2))
+    stream_node.custom_aabb = AABB(Vector3(-radius, -radius, 0), Vector3(radius * 2, radius * 2, reach))
     stream_material.set_shader_parameter("reach", reach)
+    stream_material.set_shader_parameter("radius", radius)
     stream_material.set_shader_parameter("strength", power)
+    stream_material.set_shader_parameter("hits_surface", hits_surface)
 
     hand.global_position = origin
-    impact.global_position = end
+    impact.global_position = end - axis * minf(reach * 0.15, 0.3)
     impact.visible = hits_surface
     impact_light.visible = hits_surface
     hand.material_override.set_shader_parameter("strength", power)
     impact.material_override.set_shader_parameter("strength", power * (0.8 + 0.2 * sin(age * 21)))
     hand_light.global_position = origin
     impact_light.global_position = end - axis * 0.42
-    hand_light.light_energy = power * (2.1 + 0.35 * sin(age * 29))
-    impact_light.light_energy = power * (3.4 + 0.7 * cos(age * 23))
+    hand_light.light_energy = power * (1.45 + 0.22 * sin(age * 29))
+    impact_light.light_energy = power * (3.8 + 0.65 * cos(age * 23))
+    impact_light.omni_range = 2.0 + power * 5.0
 
     audio.global_position = origin.lerp(end, 0.21)
     wanted_volume = lerpf(0.09, 0.28, power)
     if not audio.playing:
         audio.play()
-    _draw_embers(origin, frame, reach, power, hits_surface)
+    _draw_embers(origin, frame, reach, radius, power, hits_surface)
 
 
 func stop() -> void:
@@ -132,7 +136,7 @@ func stop() -> void:
     wanted_volume = 0.0
 
 
-func _draw_embers(origin: Vector3, frame: Basis, reach: float, power: float, hits_surface: bool) -> void:
+func _draw_embers(origin: Vector3, frame: Basis, reach: float, radius: float, power: float, hits_surface: bool) -> void:
     var particles := embers.multimesh
     embers.global_transform = Transform3D(frame, origin)
     particles.visible_instance_count = particles.instance_count if hits_surface else STREAM_EMBERS
@@ -140,22 +144,26 @@ func _draw_embers(origin: Vector3, frame: Basis, reach: float, power: float, hit
     for i in particles.visible_instance_count:
         var seed := seeds[i]
         var at_impact := i >= STREAM_EMBERS
-        var cycle := fposmod(age * (1.4 + 1.7 * seed.y) + seed.x * 13.0, 1.0)
-        var angle := TAU * seed.z + cycle * (7.0 if not at_impact else 0.8)
-        var radial := Vector3(cos(angle), sin(angle), 0.0)
-        var radius := (0.12 + seed.y * 0.60) * (0.15 + cycle * 0.85) * power
-        var location := radial * radius + Vector3.BACK * cycle * reach
+        var cycles_per_second := (12.0 + 14.0 * seed.y) / maxf(reach, 3.0)
         if at_impact:
-            location = radial * cycle * (0.5 + 2.0 * seed.y) * power
-            location.z = reach - cycle * (0.4 + seed.x * 1.15)
-            location += lift_axis * (cycle * 0.75 - cycle * cycle * 0.86)
+            cycles_per_second = 1.4 + 1.7 * seed.y
+        var cycle := fposmod(age * cycles_per_second + seed.x * 13.0, 1.0)
+        var angle := TAU * seed.z + cycle * (2.8 if not at_impact else 0.8)
+        var radial := Vector3(cos(angle), sin(angle), 0.0)
+        var distance := cycle * reach
+        var spread := radius * (0.14 + 0.80 * smoothstep(0.0, 7.0, distance))
+        var location := radial * spread * (0.4 + seed.y * 0.85) + Vector3.BACK * distance
+        if at_impact:
+            location = radial * cycle * (0.45 + 2.9 * seed.y) * power
+            location.z = reach - cycle * (0.24 + seed.x * 1.6)
+            location += lift_axis * (cycle * 2.3 - cycle * cycle * 1.6)
         var life := sin(PI * cycle)
-        var width := (0.018 + seed.z * 0.022) * life * power
-        var streak := (0.09 + seed.x * 0.22) * life * power
+        var width := (0.012 + seed.z * 0.024) * life * power
+        var streak := (0.055 + seed.x * 0.17) * life * power
         var rotation := Basis(Vector3.FORWARD.cross(radial).normalized(), 0.85) if at_impact else Basis.IDENTITY
         var shape := rotation * Basis.from_scale(Vector3(width, width, streak))
         particles.set_instance_transform(i, Transform3D(shape, location))
-        particles.set_instance_color(i, Color(1.0, 0.23 + 0.57 * life, 0.055 + 0.33 * life))
+        particles.set_instance_color(i, Color(1.0, 0.14 + 0.58 * life, 0.012 + 0.16 * life))
 
 
 func _make_loop(rng: RandomNumberGenerator) -> AudioStreamWAV:

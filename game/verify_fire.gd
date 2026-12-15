@@ -23,10 +23,17 @@ func run() -> void:
     await physics_frame
     await physics_frame
     var checks: Array[bool] = []
+    scene.hero.pose(2.2,false,0)
+    checks.append(scene.hero._portrait.get_blend_shape_value(0)>.95)
+    scene.hero.pose(0,false,0)
+    checks.append(scene.hero._portrait.get_blend_shape_value(0)<.01)
     var flock = scene.valley.get_node("Swifts")
     var start: Transform3D = flock.multimesh.get_instance_transform(0)
     flock._process(.5)
     checks.append(flock.multimesh.instance_count == 22 and (DisplayServer.get_name()=="headless" or flock.multimesh.get_instance_transform(0) != start))
+    if "--capture" in OS.get_cmdline_user_args():
+        for frame in 8:
+            await RenderingServer.frame_post_draw
     select_spell(scene,KEY_2)
     scene.yaw = .54
     scene.follow()
@@ -34,18 +41,24 @@ func run() -> void:
     cast(scene,true)
     scene.update_aim(pixel,.2,Vector3.ZERO)
     checks.append(scene.fire.visible and scene.heat > 0 and scene.rival.visible)
+    var thin: float = scene.fire.stream_material.get_shader_parameter("radius")
+    if "--capture" in OS.get_cmdline_user_args():
+        for frame in 6:
+            await RenderingServer.frame_post_draw
+        root.get_texture().get_image().save_png("res://../test-results/spark.png")
     cast(scene,false)
     scene.update_aim(pixel,.06,Vector3.ZERO)
     checks.append(not scene.fire.visible and scene.heat > 0)
     cast(scene,true)
-    scene.update_aim(Vector2(640,5),2,Vector3.ZERO)
-    scene.update_aim(pixel,.12,Vector3.ZERO)
+    for step in 112:
+        scene.update_aim(pixel,1.0/60,Vector3.ZERO)
+    checks.append(scene.rival.visible and scene.fire.stream_material.get_shader_parameter("radius") > 6*thin)
     checks.append(scene.heat == 1 and scene.aim.npc)
     if "--capture" in OS.get_cmdline_user_args():
         for frame in 12:
             await RenderingServer.frame_post_draw
         root.get_texture().get_image().save_png("res://../test-results/fire.png")
-    scene.update_aim(pixel,.5,Vector3.ZERO)
+    scene.update_aim(pixel,.35,Vector3.ZERO)
     checks.append(not scene.rival.visible)
     select_spell(scene,KEY_1)
     checks.append(not scene.fire.visible and not scene.burning and scene.heat == 0)
@@ -56,8 +69,33 @@ func run() -> void:
             var count: int = physics.rubble.size()
             physics.hit(part,part.position,Vector3.FORWARD)
             checks.append(count >= 4 and physics.rubble.size() == count)
+            for chunk in physics.rubble:
+                var hull: ConvexPolygonShape3D = chunk.get_child(0).shape
+                var shard: ArrayMesh = chunk.get_child(1).mesh
+                checks.append(hull.points.size() >= 4 and shard.get_faces().size() >= 12)
             break
     checks.append(not physics.rubble.is_empty())
+    if "--capture" in OS.get_cmdline_user_args():
+        scene.hero.rotation.y = 0
+        scene.hero.pose(0,false,0)
+        scene.camera.position = scene.hero.position + Vector3(.35,1.51,-.85)
+        scene.camera.look_at(scene.hero.position + Vector3.UP*1.39)
+        scene.focus.hide()
+        scene.status.hide()
+        scene.valley.help.hide()
+        for frame in 5:
+            await RenderingServer.frame_post_draw
+        root.get_texture().get_image().save_png("res://../test-results/portrait.png")
+    var nearby = physics._solid(AABB(Vector3(-2,100,0),Vector3.ONE))
+    var distant = physics._solid(AABB(Vector3(4,100,0),Vector3.ONE))
+    for part in [nearby,distant]:
+        part.set_meta("kind","Pillar")
+        part.set_meta("column",Node3D.new())
+        scene.add_child(part.get_meta("column"))
+    await physics_frame
+    await physics_frame
+    physics.blast(Vector3(0,100,0),Vector3.FORWARD,1)
+    checks.append(nearby.is_queued_for_deletion() and not distant.is_queued_for_deletion())
     print("Sunfire checks: ",checks)
     scene.queue_free()
     await process_frame

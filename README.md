@@ -2,12 +2,16 @@
 
 Double-click **Play Fourfall** or press F5 in Godot. One caster has two spells. Move with WASD, drag with the right mouse button to orbit and aim with the pointer. Escape cancels, R resets the scene and V toggles survey mode.
 
-- **2 · Sunfire** — Hold left to channel a growing beam. Sweep across the meadow or keep it on a target to break it. Release stops the beam immediately. Quick taps retain some heat.
+- **2 · Sunfire** — Hold left to channel a growing beam. Sweep across the meadow or keep it on a target to break it. The plume reaches full width in about two seconds. Above 80% heat, impacts also fracture loose stone nearby. Release stops the beam immediately. Quick taps retain some heat.
 - **1 · Gravity** — Hold left for up to 1.65 seconds to eclipse the sky. Release when ready. The camera pulls back while the selected target stays locked until you move the mouse or character.
 
-![Sunfire in Godot](vault/images/fire.png)
+| Ignition | Full heat |
+| --- | --- |
+| ![Ignition](vault/images/spark.png) | ![Sunfire](vault/images/fire.png) |
 
-Training coordinates input and aiming. Actor builds the caster and sentinel in Godot. Fire owns the beam, light and audio. Oak transfers tree motion to rigid bodies on impact. Destruction builds collision shapes from shared scenery batches and limits loose masonry to 90 fragments.
+[Character close-up](vault/images/portrait.png) · [Editable Blender model](art/caster.blend) · [Art sources and export](art/Caster.md)
+
+Training coordinates input and aiming. Actor attaches Blender meshes to the caster's moving joints and drives the blink, hood, hair and cape. The legs, left arm and sentinel still use Godot primitives. Fire owns the beam, light and audio. Oak transfers tree motion to rigid bodies on impact. Destruction builds collision shapes from shared scenery batches and splits breakable bounds into convex cells. Each fragment uses its own vertices for collision and rendering. At most 90 loose fragments remain.
 
 Meadow oaks, field stones, ruin pillars and selected palace and bridge pieces break. The sentinel falls as one body. Terrain, large foundations, bridge arches and distant conifers stay intact. The caster still walks by terrain height and can pass through debris.
 
