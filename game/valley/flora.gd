@@ -25,7 +25,7 @@ func build(height: Callable, seed_value: int) -> void:
 
 func _oaks() -> void:
 	# These two old oaks frame the castle from the initial overlook.
-	var landmarks := [Vector2(-28, 29), Vector2(9, 29), Vector2(-40, -26), Vector2(57, -38), Vector2(12,40), Vector2(-8,24), Vector2(-12,-34), Vector2(14,-38)]
+	var landmarks := [Vector2(-28, 29), Vector2(11.25, 29), Vector2(-40, -26), Vector2(57, -38), Vector2(12,40), Vector2(-8,24), Vector2(-12,-34), Vector2(14,-38)]
 	for point: Vector2 in landmarks:
 		var ground := _ground(point)
 		if ground > 1.0:

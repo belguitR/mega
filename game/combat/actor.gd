@@ -32,6 +32,13 @@ func build(npc: bool) -> void:
 		bounce.light_energy = .48
 		bounce.omni_range = 1.28
 		_head_mount.add_child(bounce)
+		# Cool skylight catches the embroidery even under the market eaves.
+		var rim := OmniLight3D.new()
+		rim.position = Vector3(-.92,1.63,.88)
+		rim.light_color = Color("bedcff")
+		rim.light_energy = 1.65
+		rim.omni_range = 2.15
+		_body.add_child(rim)
 		_portrait = model.get_node("Portrait")
 		_locks = model.get_node("Locks")
 		for part in [_portrait,_locks,model.get_node("Crook")]:

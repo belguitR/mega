@@ -54,19 +54,21 @@ void fragment(){
     float cover = noise2(p*.021 - TIME*vec2(.015,.006));
     c *= mix(vec3(.60,.69,.79),vec3(1.),smoothstep(.24,.57,cover));
     float square = smoothstep(24.,29.,p.y)*(1.-smoothstep(65.,70.,p.y))*smoothstep(-15.,-12.,p.x)*(1.-smoothstep(1.,4.,p.x));
-    float paving = max(square,trail);
+    float paving = smoothstep(.18,.86,max(square,trail)+(detail-.5)*.49+(n-.55)*.76);
     float wall = 1.-smoothstep(.59,.87,grade);
     vec2 street = p/3.4;
     vec2 field = p/5.;
     vec2 cliff = vec2(p.x+p.y*.47,world.y)/8.;
-    vec3 tiles = texture(street_color,street).rgb*vec3(1.27,1.19,1.11);
+    vec3 tiles = texture(street_color,street).rgb*vec3(.91,.88,.86);
     vec3 turf = texture(field_color,field).rgb;
     vec3 face = texture(cliff_color,cliff).rgb;
     c *= mix(vec3(1.),.66+1.95*turf,1.-smoothstep(27.,94.,length(p)));
-    c = mix(c,tiles*(.74+.45*n),paving*.91);
+    float wet = smoothstep(.44,.67,noise2(p*.39)+detail*.22)*paving;
+    c = mix(c,tiles*(.68+.54*n-.28*wet),paving);
+    c *= vec3(.86,.81,.82);
     c = mix(c,c*(.47+2.6*face),wall*.91);
     ALBEDO = c;
     NORMAL_MAP = mix(mix(texture(field_normal,field).rgb,texture(street_normal,street).rgb,paving),texture(cliff_normal,cliff).rgb,wall);
-    NORMAL_MAP_DEPTH = mix(.30,.54,max(wall,paving))*(1.-smoothstep(12.,48.,length(VERTEX)));
-    ROUGHNESS = .47+.52*mix(mix(texture(field_rough,field).r,texture(street_rough,street).r,paving),texture(cliff_rough,cliff).r,wall);
+    NORMAL_MAP_DEPTH = mix(.46,.87,max(wall,paving))*(1.-smoothstep(12.,48.,length(VERTEX)));
+    ROUGHNESS = .47+.52*mix(mix(texture(field_rough,field).r,texture(street_rough,street).r,paving),texture(cliff_rough,cliff).r,wall) - wet*.49;
 }

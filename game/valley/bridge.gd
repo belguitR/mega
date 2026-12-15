@@ -1,19 +1,31 @@
 extends "res://valley/masonry.gd"
 
+const PIERS := [-25.5, -8.5, 8.5, 25.5]
+
 
 func _compose() -> void:
+	var colors := [Color("948878"), Color("c1b090"), Color("605b53")]
+	for i in colors.size():
+		_materials[i].set_shader_parameter("tint", colors[i])
+	var lamp := _materials[GOLD] as StandardMaterial3D
+	lamp.emission_enabled = true
+	lamp.emission = Color("ff9c40")
+	lamp.emission_energy_multiplier = 3.2
+	_materials[BRONZE].albedo_color = Color("392f25")
+
 	_block(Vector3(0, 4.37, 0), Vector3(9.1, 0.94, 54.0), STONE)
 	_block(Vector3(0, 4.85, 0), Vector3(9.4, 0.24, 54.0), SHADOW)
-	for row in 54:
-		for col in 6:
-			var finish := IVORY if (col == 0 or col == 5) else STONE
-			_block(Vector3(col * 1.4 - 3.5, 4.974, row - 26.5), Vector3(1.37, 0.052, 0.976), finish)
-	for edge in [-1, 1]:
-		for pier in [-25.5, -8.5, 8.5, 25.5]:
-			var post := Vector3(edge*4.48,6.0,pier)
-			_round(post,0.39,1.3,0.69,IVORY,8)
-			_round(post + Vector3.UP*1.3,0.42,0.2,1.0,GOLD,8)
-			_round(post + Vector3.UP*1.5,0.42,0.95,0.0,TEAL,8)
+	for side: int in [-1, 1]:
+		var x := side * 4.49
+		_block(Vector3(x, 5.12, 0), Vector3(0.52, 0.32, 54))
+		_block(Vector3(x, 6.09, 0), Vector3(0.56, 0.18, 54), IVORY)
+		for index in range(-9, 10):
+			if index % 6 == 3 or index % 6 == -3:
+				continue
+			_block(Vector3(x, 5.61, index * 17.0 / 6), Vector3(0.56, 1.26, 0.5))
+		for z: float in PIERS:
+			# Carry each shaft down to the river as one foundation.
+			_round(Vector3(x, -2, z), 0.65, 10.36, 0.78, SHADOW, 8)
 	for z: float in [-25.55, -8.55, 8.55, 25.55]:
 		_block(Vector3(0, 0.54, z), Vector3(8.7, 7.1, 3.82))
 		_block(Vector3(0, -0.75, z), Vector3(9.4, 2.52, 4.7), SHADOW)
@@ -28,14 +40,104 @@ func _compose() -> void:
 	_place_mesh(masonry, STONE)
 	_place_mesh(voussoirs, IVORY)
 
+	_flush()
+	var first_detail := get_child_count()
+	_paving()
 	for side: int in [-1, 1]:
 		var x := side * 4.49
-		_block(Vector3(x, 5.43, 0), Vector3(0.43, 0.89, 54.0))
-		_block(Vector3(x, 5.91, 0), Vector3(0.61, 0.17, 54.0), IVORY)
-		for index: int in range(-8, 9):
-			var z := index * 3.23
-			_block(Vector3(x, 5.62, z), Vector3(0.63, 1.27, 0.67))
-			_block(Vector3(x, 6.26, z), Vector3(0.83, 0.19, 0.87), IVORY)
+		_parapet(x)
+		for z: float in PIERS:
+			_pinnacle(Vector3(x, 0, z), side)
+	_flush()
+	# The existing deck, rail and shaft bodies support the carved details.
+	for i in range(first_detail, get_child_count()):
+		get_child(i).remove_meta("placements")
+
+
+func _paving() -> void:
+	var stones := StandardMaterial3D.new()
+	stones.albedo_texture = preload("res://assets/vale/cobblestone_floor_08_Diffuse.jpg")
+	stones.albedo_color = Color("aca694")
+	stones.normal_enabled = true
+	stones.normal_texture = preload("res://assets/vale/cobblestone_floor_08_nor_gl.jpg")
+	stones.roughness_texture = preload("res://assets/vale/cobblestone_floor_08_Rough.jpg")
+	stones.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	stones.uv1_scale = Vector3(1.75, 13.5, 1)
+	_materials.append(stones)
+	_block(Vector3(0, 4.975, 0), Vector3(7, 0.05, 54), _materials.size() - 1)
+	for side: int in [-1, 1]:
+		for i in 72:
+			var finish := STONE if i % 7 != 3 else SHADOW
+			_block(Vector3(side * 3.91, 4.98, i * 0.75 - 26.625), Vector3(0.8, 0.07, 0.735), finish)
+		_block(Vector3(side * 3.54, 4.99, 0), Vector3(0.09, 0.06, 54), IVORY)
+
+
+func _parapet(x: float) -> void:
+	_block(Vector3(x, 4.62, 0), Vector3(0.68, 0.21, 54), STONE)
+	_block(Vector3(x, 5.29, 0), Vector3(0.57, 0.085, 54), IVORY)
+	_block(Vector3(x, 5.97, 0), Vector3(0.42, 0.12, 54), SHADOW)
+	const STEP := 17.0 / 24
+	for i in range(-38, 39):
+		var post := Vector3(x, 5.32, i * STEP)
+		if i % 4 == 0:
+			_round(post + Vector3.UP * 0.88, 0.42, 0.13, 0.75, IVORY, 8)
+			_round(post + Vector3.UP * 1.01, 0.24, 0.36, 0.0, STONE, 8)
+		else:
+			_round(post, 0.099, 0.41, 1, STONE, 8)
+			_round(post + Vector3.UP * 0.28, 0.12, 0.1, 1.35, IVORY, 8)
+		for direction: int in [-1, 1]:
+			var corner := post + Vector3(0, 0.53, direction * 0.125)
+			_rib(post + Vector3.UP * 0.31, corner)
+			_rib(corner, post + Vector3(0, 0.69, direction * STEP * 0.5))
+
+
+func _rib(a: Vector3, b: Vector3) -> void:
+	_frame = Transform3D(Basis(Vector3.RIGHT, atan2(b.z - a.z, b.y - a.y)), (a + b) / 2)
+	_block(Vector3.ZERO, Vector3(0.22, a.distance_to(b) + 0.04, 0.12), STONE)
+	_frame = Transform3D.IDENTITY
+
+
+func _pinnacle(origin: Vector3, side: int) -> void:
+	_frame.origin = origin
+	_round(Vector3(0, 0.1, 0), 0.96, 4.49, 0.78, STONE, 8)
+	_round(Vector3(0, 4.49, 0), 0.81, 0.48, 0.9, IVORY, 8)
+	_round(Vector3(0, 4.95, 0), 0.76, 1.43, 0.88, STONE, 8)
+	for y: float in [5.15, 6.36, 8.28]:
+		_round(Vector3(0, y, 0), 0.76, 0.12, 1, IVORY, 8)
+		_round(Vector3(0, y - 0.14, 0), 0.6, 0.14, 1.25, STONE, 8)
+
+	var height := 3.6 if absf(origin.z) > 20 else 2.45
+	_round(Vector3(0, 8.39, 0), 0.64, height, 0, STONE, 8)
+	for i in 8:
+		var radial := Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 8)
+		var shaft := radial * 0.56 + Vector3.UP * 6.46
+		_round(shaft, 0.105, 1.76, 1, IVORY, 8)
+		_round(shaft + Vector3.UP * 1.44, 0.12, 0.22, 1.35, STONE, 8)
+		if i % 2:
+			var turret := radial * 0.59 + Vector3.UP * 8.39
+			_round(turret, 0.185, 0.35, 1, IVORY, 8)
+			_round(turret + Vector3.UP * 0.35, 0.185, 1.12, 0, STONE, 8)
+		for j in range(1, 6):
+			var t := j / 6.0
+			var leaf := radial * (0.63 * (1 - t)) + Vector3.UP * (8.39 + height * t)
+			_round(leaf, 0.089, 0.24, 0, IVORY, 6)
+	var tip := Vector3.UP * (8.28 + height)
+	_round(tip, 0.125, 0.17, 1, BRONZE, 8)
+	_round(tip + Vector3.UP * 0.17, 0.105, 0.68, 0, BRONZE, 8)
+	_lantern(-side)
+	_frame = Transform3D.IDENTITY
+
+
+func _lantern(direction: int) -> void:
+	_block(Vector3(direction * 0.94, 8.02, 0), Vector3(1.04, 0.075, 0.075), BRONZE)
+	var base := Vector3(direction * 1.29, 6.97, 0)
+	_round(base, 0.065, 0.19, 4, BRONZE, 8)
+	_round(base + Vector3.UP * 0.19, 0.19, 0.46, 1, GOLD, 8)
+	for i in 8:
+		var offset := Vector3(0.20, 0.18, 0).rotated(Vector3.UP, i * TAU / 8)
+		_round(base + offset, 0.018, 0.49, 1, BRONZE, 6)
+	_round(base + Vector3.UP * 0.65, 0.30, 0.28, 0, BRONZE, 8)
+	_round(base + Vector3.UP * 0.88, 0.035, 0.38, 0, BRONZE, 8)
 
 
 func _arch(z: float, masonry: SurfaceTool, voussoirs: SurfaceTool) -> void:

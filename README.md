@@ -1,6 +1,6 @@
 # Fourfall · Sunfire
 
-The Fallen Sanctuary combines the Sun Abbey and Crown March market on one fixed map. [Environment and textures](vault/Sanctuary.md)
+The Fallen Sanctuary is a fixed, late-afternoon valley. Follow the market road across the lantern bridge to the seven towers of Sun Abbey. [Environment and textures](vault/Sanctuary.md)
 
 ![Market approach in Godot](vault/images/arrival.png)
 

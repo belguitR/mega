@@ -16,8 +16,10 @@ void fragment() {
     float surge = noise2(vec2(10.*x,flow));
     float spray = noise2(vec2(28.*x,flow*2.7));
     float streak = noise2(vec2(x*56.+surge*2.,flow*.82));
+    float veil = noise2(vec2(x*123.+surge*2.,flow*7.));
+    float foam_lace = noise2(vec2(x*46.,flow*17.+veil*2.));
     float edge = min(x,1.-x)+.18*(spray-.54)+.13*(surge-.5);
-    float foam = smoothstep(.27,.8,.41*surge+.32*spray+.27*streak+.14*t);
-    ALBEDO = mix(vec3(.09,.27,.32),vec3(.86,.95,1.),foam);
-    ALPHA = smoothstep(.0,.13,edge)*(.28+.7*foam)*smoothstep(0.,.11,t);
+    float foam = smoothstep(.27,.8,.27*surge+.22*spray+.18*streak+.19*veil+.14*foam_lace+.11*t);
+    ALBEDO = mix(vec3(.052,.144,.158),vec3(.62,.7,.74),foam);
+    ALPHA = smoothstep(.0,.13,edge)*(.18+.78*foam)*smoothstep(0.,.11,t);
 }

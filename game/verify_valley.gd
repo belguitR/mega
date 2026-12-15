@@ -48,6 +48,13 @@ func run() -> void:
     checks.append(scene.land.height(43,72) == repeat.height(43,72))
     checks.append(scene.terrain.mesh.get_surface_count() == 1)
     checks.append(scene.vegetation.get_child_count() > 0)
+    var lighting = scene.lighting
+    checks.append(lighting.sky_mat.get_shader_parameter("panorama") is Texture2D)
+    var daylight: float = lighting.sun.light_energy
+    lighting.set_eclipse(1.5)
+    checks.append(lighting.eclipse == 1. and lighting.sun.light_energy < daylight)
+    lighting.set_eclipse(-.5)
+    checks.append(lighting.eclipse == 0. and is_equal_approx(lighting.sun.light_energy,daylight))
     print("World build ms: ", Time.get_ticks_msec()-start)
     if "--capture" in OS.get_cmdline_user_args():
         for i in scene.camera.VIEWS.size():

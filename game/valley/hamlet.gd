@@ -1,18 +1,20 @@
 extends Node3D
 ## Market row facing the riverside road. Batch shared geometry across all four houses.
 
-const OAK := "624333"
-const WOOD := "ad774b"
-const GOLD := "e2b363"
-const LEAF := "455b2b"
-const WALLS := ["d7b889", "dfc791", "d5bc9b", "e3c9a2"]
+const OAK := "47372e"
+const WOOD := "805940"
+const GOLD := "ba8849"
+const LEAF := "43482a"
+const WALLS := ["8b7763", "a49a80", "877c6d", "ac937a"]
 const GLASS := "ffc36c"
-const TEAL := "246267"
-const ROOF := ["95452f", "a04a32", "b45b3a", "bd6240", "a85234"]
+const TEAL := "324346"
+const ROOF := ["373639", "494440", "494a48", "524f4d", "403d39"]
 const BOX := 0
 const ROUND := 1
 const CASK := 2
 const GABLE := 3
+const IVY := 4
+const AMBER := "b36f39"
 
 var _origin := Vector3.ZERO
 var _meshes: Array[Mesh] = []
@@ -27,7 +29,7 @@ func build(height: Callable) -> void:
 	var cask := CylinderMesh.new()
 	cask.radial_segments = 12
 	cask.height = 1.0
-	_meshes = [BoxMesh.new(), ball, cask, _gable_mesh()]
+	_meshes = [BoxMesh.new(), ball, cask, _gable_mesh(), _leaf_mesh()]
 	_linen.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for house in range(4):
 		var z := 32.0 + 10.0 * house
@@ -39,6 +41,7 @@ func build(height: Callable) -> void:
 	canopies.mesh = _linen.commit()
 	var cloth := ShaderMaterial.new()
 	cloth.shader = preload("res://valley/market_linen.gdshader")
+	cloth.set_shader_parameter("wear", preload("res://assets/vale/rough_plaster_03.jpg"))
 	canopies.material_override = cloth
 	add_child(canopies)
 	for batch: Dictionary in _batches.values():
@@ -58,16 +61,19 @@ func build(height: Callable) -> void:
 
 
 func _finish(kind: String) -> Material:
-	if kind in ["wood", "lime"]:
+	if kind in ["wood", "lime", "pane"]:
 		var surface := ShaderMaterial.new()
 		surface.shader = preload("res://valley/market.gdshader")
 		surface.set_shader_parameter("grain", preload("res://assets/vale/wood_table_001.jpg"))
 		surface.set_shader_parameter("lime", preload("res://assets/vale/rough_plaster_03.jpg"))
 		surface.set_shader_parameter("timber", kind == "wood")
+		surface.set_shader_parameter("pane", kind == "pane")
 		return surface
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.roughness = 0.8
+	if kind == "ivy":
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if kind == "glass":
 		material.emission_enabled = true
 		material.emission = Color(GLASS)
@@ -78,7 +84,11 @@ func _finish(kind: String) -> Material:
 func _part(at: Vector3, size: Vector3, color: String, shape := BOX,
 		rotation := Basis.IDENTITY) -> void:
 	var finish := "plain"
-	if color in [OAK, WOOD, "a97848", "714b32", "694935"]:
+	if shape == IVY:
+		finish = "ivy"
+	elif color == AMBER:
+		finish = "pane"
+	elif color in [OAK, WOOD, "a97848", "714b32", "694935"]:
 		finish = "wood"
 	elif color in WALLS or color in ROOF:
 		finish = "lime"
@@ -111,8 +121,8 @@ func _gable_mesh() -> Mesh:
 
 func _cottage(house: int) -> void:
 	var plaster: String = WALLS[house]
-	var eaves := 4.9 + float(house % 2) * 0.36
-	var rise := 2.4 + (0.32 if house == 2 else 0.0)
+	var eaves := 4.92 + float(house % 2) * 0.67
+	var rise := 4.85 + 0.85 * cos(house * 2.4)
 	_part(Vector3(0, 0.18, 0), Vector3(7.7, 0.64, 7.07), "8d8073")
 	_part(Vector3(-0.02, 1.34, 0), Vector3(7.64, 2.34, 6.84), plaster)
 	_part(Vector3(0.03, (2.5 + eaves) * 0.5, 0), Vector3(7.87, eaves - 2.5, 7.04), plaster)
@@ -141,7 +151,7 @@ func _cottage(house: int) -> void:
 			_window(x, 3.88, side * 2.06, face > 0.0)
 		_beam(Vector3(x, eaves, 0), Vector3(x, eaves + rise, 0), 0.18, 0.17, OAK)
 	for side in [-1.0, 1.0]:
-		var edge := Vector3(0, eaves - 0.35, side * 4.05)
+		var edge := Vector3(0, eaves - rise * 0.15, side * 4.05)
 		var ridge := Vector3(0, eaves + rise, 0)
 		var roof_axis := edge - ridge
 		var rotation := Basis(Quaternion(Vector3.UP, roof_axis.normalized()))
@@ -151,22 +161,38 @@ func _cottage(house: int) -> void:
 			var support := edge + Vector3(-4.05 + rafter * 0.675, -0.14, 0)
 			_part(support, Vector3(0.13, 0.15, 0.62), OAK, BOX,
 				Basis(Vector3.RIGHT, side * 0.54))
-		for row in 11:
-			var point := ridge.lerp(edge, (float(row) + 0.52) / 11.0) + Vector3.UP * 0.11
-			for column in 17:
-				var x := -4.08 + 0.51 * column + 0.1 * (row % 2)
-				var tint: String = ROOF[(house + column * 7 + row * 3 + column * row) % ROOF.size()]
-				_part(point + Vector3(x, 0, 0), Vector3(0.497, 0.51, 0.14),
-					tint, BOX, Basis(Vector3.RIGHT, -side * 0.12) * rotation)
+		var courses := ceili(roof_axis.length() / 0.32)
+		for row in courses:
+			var point := ridge.lerp(edge, (row + 0.5) / courses) + Vector3.UP * 0.18
+			for column in 29:
+				var x := -4.25 + 0.30 * column + 0.13 * (row % 2)
+				var phase := sin(7.5 * column + 3.2 * row + house + column * row)
+				var tint: String = ROOF[roundi(2.0 + phase * 2.0)]
+				_part(point + Vector3(x, phase * 0.016, 0), Vector3(0.295, 0.43, 0.07),
+					tint, BOX, Basis(Vector3.RIGHT, -side * (0.14 + phase * 0.04)) * rotation)
+		_beam(ridge + Vector3.RIGHT * 4.42, edge + Vector3.RIGHT * 4.42, 0.15, 0.30, OAK)
 		for x in [-3.76, -1.3, 1.3, 3.76]:
 			_beam(Vector3(x, 2.53, side * 3.52), Vector3(x, eaves, side * 3.52),
 				0.16, 0.17, OAK)
 	_part(Vector3(0, eaves + rise + 0.10, 0), Vector3(8.68, 0.19, 0.34), ROOF[2])
-	var chimney := Vector3(-1.65 + float(house % 2), eaves + rise - 0.14, 1.45)
-	_part(chimney, Vector3(0.71, 2.05, 0.75), "9b735c")
-	for course in 4:
-		_part(chimney + Vector3.UP * (0.25 * course), Vector3(0.73, 0.045, 0.77), "b18a70")
-	_part(chimney + Vector3.UP * 1.02, Vector3(0.91, 0.19, 0.89), ROOF[0])
+	_window(4.0, eaves + 1.16, 0, false)
+	for side in [-1.0, 1.0]:
+		_beam(Vector3(4, eaves, side * 0.88), Vector3(4, eaves + 2.1, side * 0.88),
+			0.2, 0.15, OAK)
+		_beam(Vector3(4, eaves + 2.1, side * 0.88), Vector3(4, eaves + 2.98, 0),
+			0.2, 0.15, OAK)
+	var stack := Vector3(-2.2 + house, eaves + rise - 0.7, 1.35)
+	_part(stack, Vector3(0.88, 3.85, 0.84), WALLS[2])
+	for course in 13:
+		var y := 0.22 * course - 1.45
+		for brick in 3:
+			var block := stack + Vector3(-0.31 + brick * 0.31, y, 0.425)
+			_part(block, Vector3(0.30, 0.21, 0.06), WALLS[(brick + course) % 4])
+	_part(stack + Vector3.UP * 1.86, Vector3(1.05, 0.18, 1.0), ROOF[0])
+	for pot in [-0.24, 0.24]:
+		var flue := stack + Vector3(pot, 2.1 + pot * 0.32, 0)
+		_part(flue, Vector3(0.34, 0.54, 0.34), "714b32", CASK)
+		_part(flue + Vector3.UP * 0.27, Vector3(0.43, 0.12, 0.43), ROOF[0], CASK)
 	_part(Vector3(3.91, 1.21, 0), Vector3(0.23, 2.05, 1.41), OAK)
 	for board in 6:
 		_part(Vector3(4.05, 1.15, -0.5 + 0.20 * board), Vector3(0.08, 1.79, 0.193),
@@ -182,11 +208,7 @@ func _window(x: float, y: float, z: float, flowers: bool) -> void:
 	for pane in [-0.245, 0.245]:
 		for row in [-0.245, 0.245]:
 			_part(Vector3(x + face * 0.12, y + row, z + pane),
-				Vector3(0.025, 0.42, 0.41), "475560" if row > 0.0 else "da994f")
-			for diagonal in [-1, 1]:
-				var middle := Vector3(x + face * 0.14, y + row, z + pane)
-				var offset := Vector3(0, 0.21, diagonal * 0.21)
-				_beam(middle - offset, middle + offset, 0.018, 0.019, OAK)
+				Vector3(0.025, 0.42, 0.41), AMBER)
 	for side in [-1.0, 1.0]:
 		_part(Vector3(x, y, z + side * 0.76), Vector3(0.19, 1.08, 0.24), "694935")
 		for latch in [-0.38, 0.38]:
@@ -198,12 +220,6 @@ func _window(x: float, y: float, z: float, flowers: bool) -> void:
 		for trail in 7:
 			_trailing_leaves(Vector3(x + 0.44, y - 0.46, z - 0.51 + trail * 0.17),
 				3 + (trail * 3) % 5)
-		for bloom in 9:
-			var p := Vector3(x + 0.28 + 0.06 * (bloom % 2),
-				y - 0.40 + 0.08 * sin(float(bloom) * 2.4), z - 0.54 + 0.13 * bloom)
-			_part(p, Vector3(0.26, 0.25, 0.24), LEAF, ROUND)
-			_part(p + Vector3(0.10, 0.07, 0), Vector3(0.14, 0.12, 0.13),
-				"bf4a38" if bloom % 3 else "e5765b", ROUND)
 
 
 func _heraldry(eaves: float) -> void:
@@ -231,8 +247,11 @@ func _heraldry(eaves: float) -> void:
 func _market(house: int) -> void:
 	var side := 1.0 if house % 2 == 0 else -1.0
 	var z := side * 2.02
-	var cloth: String = ["b84d38", "58806f", "bd7444", "576c86"][house]
-	_trailing_leaves(Vector3(4.14, 4.9, side * 3.40), 30)
+	var cloth: String = ["823d32", "524e37", "93663e", "46464e"][house]
+	for vine in 24:
+		var offset := 0.075 * vine
+		var point := Vector3(4.16, 4.52 + offset + 0.58 * (house % 2), side * (3.53 - offset))
+		_trailing_leaves(point, int(13 + 28 * absf(cos(vine * 1.94)) - offset * 6))
 	for pole in [-1.31, 1.31]:
 		for y in [0.20, 1.79, 1.87]:
 			_part(Vector3(5.83, y, z + pole), Vector3(0.16, 0.055, 0.16), GOLD)
@@ -281,35 +300,52 @@ func _lantern(at: Vector3) -> void:
 
 
 func _produce(tray: Vector3, variety: int) -> void:
-	var tint := Color(["bb3320", "e39533", "91a337", "89344b"][variety])
+	var tint := Color(["922f20", "bd7e32", "737634", "672c37"][variety])
 	for layer in 3:
-		var count := 4 - layer
+		var count := 6 - layer
 		for row in count:
 			for column in count:
 				var phase := float(row * 2 + column * 7 + layer + variety)
-				var p := tray + Vector3((row - count * 0.5 + 0.5) * 0.148,
-					0.12 + layer * 0.114 + sin(phase) * 0.015, (column - count * 0.5 + 0.5) * 0.148)
-				var shade := tint.lightened(0.11 * cos(phase))
-				_part(p, Vector3(0.154, 0.146, 0.154), shade.to_html(false), ROUND)
-				if layer > 0:
-					_part(p + Vector3.UP * 0.079, Vector3(0.024, 0.04, 0.023), OAK)
-					_part(p + Vector3(0.025, 0.082, 0), Vector3(0.076, 0.021, 0.04),
-						LEAF, ROUND, Basis(Vector3.BACK, 0.44))
+				var p := tray + Vector3((row - count * 0.5 + 0.5) * 0.095 + 0.01 * cos(phase),
+					0.10 + layer * 0.077 + sin(phase) * 0.015, (column - count * 0.5 + 0.5) * 0.095 + 0.01 * cos(phase))
+				var shade := tint.lightened(0.06 * cos(phase))
+				_part(p, Vector3(0.098, 0.088 + 0.012 * sin(phase), 0.098), shade.to_html(false), ROUND)
+				if layer > 0 and sin(phase) > 0.3:
+					_part(p + Vector3.UP * 0.05, Vector3(0.008, 0.025, 0.008), OAK)
+					_part(p + Vector3(0.02, 0.05, 0), Vector3(0.076, 0.021, 0.04),
+						LEAF, IVY, Basis(Vector3.BACK, 0.44))
+
+
+func _leaf_mesh() -> Mesh:
+	var leaf := SurfaceTool.new()
+	leaf.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var outline := [Vector2(0, -0.65), Vector2(-0.49, 0), Vector2(-0.32, 0.4),
+		Vector2(0, 0.26), Vector2(0.32, 0.4), Vector2(0.49, 0)]
+	for i in outline.size():
+		leaf.add_vertex(Vector3(0.16, 0, 0))
+		for p: Vector2 in [outline[i], outline[(i + 1) % outline.size()]]:
+			leaf.add_vertex(Vector3(0, p.y, p.x))
+	leaf.generate_normals()
+	return leaf.commit()
 
 
 func _trailing_leaves(start: Vector3, length: int) -> void:
+	var stem := start
 	for i in length:
-		var phase := i * 2.41 + start.z
-		var point := start + Vector3(0.05 * sin(phase), -0.077 * i, 0.1 * cos(phase))
-		var size := 1.0 - 0.6 * i / length
-		_part(point, Vector3(0.17, 0.23, 0.12) * size,
-			"718430" if i % 3 else LEAF, ROUND, Basis(Vector3.RIGHT, phase))
+		var phase := i * 2.41 + start.z * 6.7
+		var tip := stem + Vector3(0.013 * sin(phase), -0.065, 0.026 * cos(phase * 0.11))
+		_beam(stem, tip, 0.008, 0.008, LEAF)
+		stem = tip
+		var size := 1.0 - 0.48 * i / length
+		var turn := Basis(Vector3.UP, sin(phase)) * Basis(Vector3.RIGHT, cos(phase))
+		_part(tip - turn.y * 0.046, Vector3(0.14, 0.17, 0.14) * size,
+			"616636" if i % 3 else LEAF, IVY, turn)
 
 
 func _canopy(house: int, z: float, cloth: String) -> void:
 	# Continuous sag over the two supports, with scallops hanging from the front rail.
 	for panel in 5:
-		var dye := Color("f5d399" if panel % 2 else cloth).srgb_to_linear()
+		var dye := Color(cloth).darkened(0.07 * (panel % 2)).srgb_to_linear()
 		var base := (house * 5 + panel) * 13 * 9
 		for row in 13:
 			var t := minf(1.0, row / 9.0)
@@ -320,7 +356,7 @@ func _canopy(house: int, z: float, cloth: String) -> void:
 				var fold := sin(PI * u)
 				var x := 4.02 + 1.94 * t + fall * (0.03 + fold * 0.05)
 				var y := 2.85 - 0.72 * t - 0.15 * sin(PI * t)
-				y -= 0.06 * sin(PI * across) + fold * 0.035 + fall * (0.11 + 0.10 * fold)
+				y -= 0.06 * sin(PI * across) + fold * 0.035 + fall * (0.18 + 0.08 * fold + 0.049 * sin(across * 38.0))
 				_linen.set_uv(Vector2(t, fall))
 				_linen.set_color(dye)
 				_linen.add_vertex(_origin + Vector3(x, y, z - 1.45 + across * 2.90))

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 
 varying vec3 local;
+uniform sampler2D wear : source_color, repeat_enable;
 
 void vertex() {
 	local = VERTEX;
@@ -12,7 +13,8 @@ void vertex() {
 
 void fragment() {
 	float fold = 0.92 + 0.08 * sin(local.z * 39.0 + local.x * 2.0);
-	ALBEDO = COLOR.rgb * fold;
+	float stain = texture(wear, vec2(local.z, local.x - local.y) * 0.6).r;
+	ALBEDO = COLOR.rgb * fold * (0.48 + 1.65 * stain) * (1.0 - 0.42 * UV.y);
 	ROUGHNESS = 0.97;
 	BACKLIGHT = COLOR.rgb * 0.48;
 }
