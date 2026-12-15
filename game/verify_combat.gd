@@ -17,6 +17,16 @@ func run() -> void:
     scene.set_process(false)
     var checks: Array[bool] = []
     var pixel: Vector2 = scene.camera.unproject_position(scene.rival.position+Vector3.UP)
+    if "--capture" in OS.get_cmdline_user_args():
+        scene.update_aim(pixel,0,Vector3.ZERO)
+        for frame in 8:
+            await RenderingServer.frame_post_draw
+        root.get_texture().get_image().save_png("res://../test-results/arrival.png")
+    await physics_frame
+    await physics_frame
+    var sight := PhysicsRayQueryParameters3D.create(Vector3(0,8,42),Vector3(-11,8,42),1)
+    var hit := root.world_3d.direct_space_state.intersect_ray(sight)
+    checks.append(not hit.is_empty() and hit.collider.get_meta("kind","")=="Foundation")
     var rest: Vector3 = scene.hero.tip()
     click(scene,pixel,true)
     scene._process(.14)

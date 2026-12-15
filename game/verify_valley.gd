@@ -25,15 +25,24 @@ func run() -> void:
     root.add_child(scene)
     scene.set_process(false)
     scene.help.hide()
-    var other := Terrain.new(scene.world_seed+1)
-    var repeat := Terrain.new(scene.world_seed)
+    var repeat := Terrain.new()
     var checks: Array[bool] = []
-    for field in [scene.land,other]:
+    for field in [scene.land,repeat]:
         checks.append(field.height(0,-87) == 10.0)
         checks.append(field.height(0,27) == 5.0 and field.height(0,-27) == 5.0)
         for x in range(-120,121,5):
             checks.append(field.height(x,Terrain.channel(x)) < 0.0)
-    checks.append(scene.land.height(43,72) != other.height(43,72))
+    checks.append(scene.land.height(28,-29)>16 and scene.land.height(28,-8)<0)
+    checks.append(scene.land.height(0,0)<0 and scene.land.height(500,500)==scene.land.height(384,384))
+    checks.append(scene.hamlet.get_child_count()>0 and scene.falls.get_child_count()>0)
+    checks.append(scene.blocks_walk(Vector3(-7,0,42)) and not scene.blocks_walk(Vector3(0,0,42)))
+    checks.append(scene.blocks_walk(Vector3(4,0,0)) and not scene.blocks_walk(Vector3(3,0,0)))
+    checks.append(scene.merchants.heads.size()==4 and scene.fixed_bounds().size()==9)
+    checks.append(scene.blocks_walk(Vector3(17,0,16)) and not scene.blocks_walk(Vector3(0,5,0)))
+    var wheel = scene.mill.get_node("Waterwheel")
+    var before: Basis = wheel.basis
+    scene.mill._process(.25)
+    checks.append(wheel.basis != before)
     checks.append(scene.land.height(43,72) == repeat.height(43,72))
     checks.append(scene.terrain.mesh.get_surface_count() == 1)
     checks.append(scene.vegetation.get_child_count() > 0)
@@ -63,12 +72,13 @@ func run() -> void:
     var bridge_id: int = scene.buildings.bridge.get_instance_id()
     var landmark_id: int = scene.buildings.palace.get_instance_id()
     var old_flora: Node3D = scene.vegetation
-    scene.world_seed += 1
-    scene.regenerate()
-    checks.append(scene.land.height(43,72) == other.height(43,72))
+    var event := InputEventKey.new()
+    event.keycode = KEY_N
+    event.pressed = true
+    scene._unhandled_input(event)
     checks.append(scene.buildings.palace.get_instance_id() == landmark_id)
     checks.append(scene.buildings.bridge.get_instance_id() == bridge_id)
-    checks.append(not old_flora.is_inside_tree() and scene.vegetation.is_inside_tree())
+    checks.append(old_flora == scene.vegetation and scene.vegetation.is_inside_tree())
     checks.append(scene.camera.ground_height.call(43,72) == scene.land.height(43,72))
     scene.queue_free()
     await process_frame

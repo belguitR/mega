@@ -17,6 +17,9 @@ func cast(scene: Node, pressed: bool) -> void:
     scene._unhandled_input(event)
 
 func run() -> void:
+    if "--benchmark" in OS.get_cmdline_user_args():
+        root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+        root.content_scale_size = Vector2i(1920,1080)
     var scene := preload("res://combat.tscn").instantiate()
     root.add_child(scene)
     scene.set_process(false)
@@ -58,6 +61,14 @@ func run() -> void:
         for frame in 12:
             await RenderingServer.frame_post_draw
         root.get_texture().get_image().save_png("res://../test-results/fire.png")
+    if "--benchmark" in OS.get_cmdline_user_args():
+        for frame in 20:
+            await RenderingServer.frame_post_draw
+        var start_time := Time.get_ticks_msec()
+        for frame in 120:
+            scene.update_aim(pixel,0,Vector3.ZERO)
+            await RenderingServer.frame_post_draw
+        print("Full beam ",root.get_texture().get_size()," FPS ",120000.0/(Time.get_ticks_msec()-start_time))
     scene.update_aim(pixel,.35,Vector3.ZERO)
     checks.append(not scene.rival.visible)
     select_spell(scene,KEY_1)
@@ -98,5 +109,6 @@ func run() -> void:
     checks.append(nearby.is_queued_for_deletion() and not distant.is_queued_for_deletion())
     print("Sunfire checks: ",checks)
     scene.queue_free()
-    await process_frame
+    # Let the audio mixer release the looping beam playback before teardown.
+    await create_timer(.3).timeout
     quit(1 if checks.has(false) else 0)

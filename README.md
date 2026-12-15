@@ -1,6 +1,8 @@
 # Fourfall · Sunfire
 
-The next environment is a fixed, handcrafted valley. [Review the three Fallen Sanctuary concepts](vault/Sanctuary.md) before the Godot build begins.
+The Fallen Sanctuary combines the Sun Abbey and Crown March market on one fixed map. [Environment and textures](vault/Sanctuary.md)
+
+![Market approach in Godot](vault/images/arrival.png)
 
 Double-click **Play Fourfall** or press F5 in Godot. One caster has two spells. Move with WASD, drag with the right mouse button to orbit and aim with the pointer. Escape cancels, R resets the scene and V toggles survey mode.
 
@@ -23,18 +25,17 @@ Meadow oaks, field stones, ruin pillars and selected palace and bridge pieces br
 
 After import run `godot --headless --path game --script verify_fire.gd` and `godot --headless --path game --script verify_combat.gd` for the spell checks.
 
-## Summer Vale · survey mode
-![Summer Vale in Godot](vault/images/summer-vale.png)
+## Fallen Sanctuary · survey mode
 
-**Phase 1** is a free-camera art scene. The river, three-arch bridge and royal palace stay put while the landscape and vegetation change. Explore the [environment notes](vault/Valley.md) or [design vault](vault/Start.md).
+Press V to fly through the valley. The merchants are ambient characters and the buildings are exteriors.
 
 | Key | Action |
 | --- | --- |
-| 1–5 | Meadow, bridge, river, aerial, gate |
+| 1–5 | Market, bridge, mill, aerial, falls |
 | WASD, drag with left mouse | Fly and look |
 | Q / E, Shift | Down / up, faster |
 | T / H | Change sunlight / hide or show controls |
-| N / R | Next seed / reset to 427 |
+| R | Reset the training scene |
 
 Run `godot --headless --path game --import` then `godot --headless --path game --script verify_valley.gd` to check the environment with Godot 4.8 on PATH. Create test-results at the repository root and run `godot --path game --script verify_valley.gd -- --capture --benchmark` for five screenshots and a short 1080p render check.
 

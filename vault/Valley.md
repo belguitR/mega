@@ -1,4 +1,6 @@
-# Summer Vale
+# Summer Vale · archived prototype
+
+The current map is [The Fallen Sanctuary](Sanctuary.md). The controls below describe the previous seed-based build.
 
 The selected directions are 1A, 2A and 3A. The river, stone bridge, approach and ivory palace give each seed the same route. Hills, distant ridges, trees, stones, grass and blooms vary. Seed 427 is the reference.
 

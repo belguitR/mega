@@ -22,7 +22,7 @@ var aim := preload("res://combat/aim.gd").new()
 var focus := Label.new()
 var status := Label.new()
 var yaw := 0.0
-var pitch := .14
+var pitch := .026
 var elapsed := 0.0
 var charge := 0.0
 var charging := false
@@ -47,7 +47,6 @@ func _ready() -> void:
     rival.build(true)
     add_child(magic)
     add_child(fire)
-    valley.rebuilt.connect(_build_physics)
     _build_physics()
     add_child(timber)
     add_child(stones)
@@ -226,7 +225,7 @@ func _process(delta: float) -> void:
         anchor = Vector2.INF
     var next := hero.position+move*delta*(2.0 if charging or burning else 6.0)
     var ground := on_land(next.x,next.z)
-    if ground.y>.3 and absf(ground.y-hero.position.y)<.8 and absf(next.x)<125 and absf(next.z)<125 and not (absf(next.x)<21 and next.z< -65 and next.z> -108):
+    if not valley.blocks_walk(ground) and ground.y>.3 and absf(ground.y-hero.position.y)<.8 and absf(next.x)<125 and absf(next.z)<125 and not (absf(next.x)<21 and next.z< -65 and next.z> -108):
         hero.position = ground
     follow()
     update_aim(get_viewport().get_mouse_position(),delta,move)

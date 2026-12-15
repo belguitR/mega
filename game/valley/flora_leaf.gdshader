@@ -26,6 +26,8 @@ void fragment() {
 	float lift = smoothstep(-0.49, 0.48, height + (palette.g - 0.5) * 0.65);
 	vec3 green = mix(understory.rgb, middle, min(1.0, lift * 1.8));
 	green = mix(green, sunlight.rgb, smoothstep(0.58, 1.0, lift) * 0.68);
+	vec3 autumn = mix(vec3(.29,.067,.012),vec3(1.,.51,.035),lift);
+	green = mix(green,autumn,smoothstep(.91,.99,palette.r));
 	ALBEDO = green * (0.64 + COLOR.r * 0.52 + COLOR.g * 0.024);
 	ROUGHNESS = 1.0;
 	BACKLIGHT = green * 0.26;

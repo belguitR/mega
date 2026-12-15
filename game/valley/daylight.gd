@@ -71,7 +71,7 @@ func advance(delta: float) -> void:
 
 func update_light() -> void:
     var phase := sin(clock)
-    sun.rotation_degrees = Vector3(-35 + phase*17, -58 + sin(clock*0.5)*38, 0)
+    sun.rotation_degrees = Vector3(-35 + phase*17, 48 + sin(clock*0.5)*38, 0)
     sun.light_color = Color("ffe8bb").lerp(Color("ffb976"),maxf(0,phase))
     sun.light_color = sun.light_color.lerp(Color("bd91ff"),eclipse)
     sun.light_energy = (1.03 - phase * 0.12) * (1.0 - .78*eclipse)

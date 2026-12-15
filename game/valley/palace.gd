@@ -3,6 +3,7 @@ extends "res://valley/masonry.gd"
 
 var _lancet := _lancet_mesh()
 var _prism := PrismMesh.new()
+var _rose_disc := _disc_mesh()
 var _topiary := SphereMesh.new()
 var _cloth: ShaderMaterial
 
@@ -32,12 +33,13 @@ void vertex() {
 }
 void fragment() {
 	if (UV.y > 0.82 + abs(UV.x - 0.5) * 0.36) discard;
-	vec3 red = vec3(0.34, 0.046, 0.077);
-	vec3 gold = vec3(0.75, 0.44, 0.14);
+	vec3 amber = vec3(0.73, 0.35, 0.028);
+	vec3 gold = vec3(1.0, 0.79, 0.28);
 	vec2 emblem = abs(UV - vec2(0.5, 0.38));
 	bool trim = UV.x < 0.065 || UV.x > 0.935 || UV.y < 0.028;
 	bool crest = emblem.x + emblem.y * 2.4 < 0.23 && emblem.x + emblem.y * 2.4 > 0.15;
-	ALBEDO = trim || crest ? gold : red;
+	ALBEDO = trim || crest ? gold : amber;
+	EMISSION = ALBEDO * 0.09;
 	ROUGHNESS = 0.91;
 }
 """
@@ -88,34 +90,172 @@ func _compose() -> void:
 	_prism.size = Vector3.ONE
 	_topiary.rings = 6
 	_topiary.radial_segments = 12
+	(_materials[STONE] as ShaderMaterial).set_shader_parameter("tint", Color("#d6ceb7"))
+	(_materials[IVORY] as ShaderMaterial).set_shader_parameter("tint", Color("#fff3d4"))
+	(_materials[SHADOW] as ShaderMaterial).set_shader_parameter("tint", Color("#ad9d7d"))
 	_approach()
 	_block(Vector3(0, 9.9, -87), Vector3(40, 1.8, 38), SHADOW)
 	_block(Vector3(0, 10.85, -87), Vector3(40.4, 0.3, 38.4), IVORY)
-	_hall(Vector3(0, 11, -90), 26, 17, 4, 9)
-	_hall(Vector3(-2, 26, -94), 15, 11, 2, 5)
-	_lantern(Vector3(-2, 35, -95))
-	_tower(Vector3(-15, 11, -98), 3.8, 25, 13)
-	_tower(Vector3(14, 11, -97), 4, 20, 10)
-	_tower(Vector3(9, 11, -86), 3.2, 24, 10)
-	_tower(Vector3(-10, 11, -82), 2.8, 19, 9)
+	_nave()
+	_belfry(Vector3(2.4, 31.0, -96), 3.8, 64.0)
 	for side: int in [-1, 1]:
-		_hall(Vector3(side * 14, 11, -86), 8, 20, 2, 3)
+		_belfry(Vector3(side * 8.9, 11, -80.8), 3.2, 55.0 if side < 0 else 58.0)
+		_belfry(Vector3(side * 12.6, 11, -100.0), 2.4, 44.0)
+		_aisle(side)
 		_gallery(Vector3(side * 10, 11, -68))
-		_tower(Vector3(side * 17, 11, -72), 3.35, 13, 9)
-		_tower(Vector3(side * 4.65, 10.7, -69.2), 2.15, 12, 7)
-		_banner(Vector3(side * 4.65, 20, -66.92), 1.65, 5.9)
-		_banner(Vector3(side * 5.78, 27.1, -81.2), 1.85, 6.4)
+		_pinnacle(Vector3(side * 18.1, 17.4, -68.5), 1.12, 8.5)
+		_pinnacle(Vector3(side * 4.65, 17.4, -69.2), 0.95, 10.4)
+		_banner(Vector3(side * 4.65, 20.9, -66.92), 1.4, 5.7)
+		_banner(Vector3(side * 12.65, 28.5, -81.0), 1.9, 7.3)
 	_gate()
 
 
 func _window(p: Vector3, w: float, h: float, glazed: bool = true) -> void:
-	_batch(_lancet, IVORY, p, Vector3(w + 0.42, h + 0.25, 1))
-	_batch(_lancet, SHADOW, p + Vector3.BACK * 0.02, Vector3(w + 0.16, h + 0.12, 1))
-	_batch(_lancet, GLASS if glazed else WINDOW, p + Vector3.BACK * 0.04, Vector3(w, h, 1))
+	_batch(_lancet, IVORY, p, Vector3(w + 0.58, h + 0.53, 1))
+	_batch(_lancet, SHADOW, p + Vector3(0, 0.11, 0.03), Vector3(w + 0.28, h + 0.26, 1))
+	_batch(_lancet, GLASS if glazed else WINDOW, p + Vector3(0, 0.22, 0.05), Vector3(w, h, 1))
+	_block(p + Vector3(0, 0.1, 0.07), Vector3(w + 0.72, 0.19, 0.38), IVORY)
 	if glazed:
-		_block(p, Vector3(w + 0.68, 0.17, 0.47), IVORY)
-		_block(p + Vector3(0, h * 0.44, 0.08), Vector3(0.08, h * 0.88, 0.09), GOLD)
-		_block(p + Vector3(0, h * 0.6, 0.08), Vector3(w, 0.08, 0.09), GOLD)
+		_block(p + Vector3(0, h * 0.43, 0.09), Vector3(0.12, h * 0.8, 0.07), IVORY)
+		_block(p + Vector3(0, h * 0.59, 0.09), Vector3(w, 0.11, 0.07), SHADOW)
+		if w > 1.75:
+			_rose_petal(p + Vector3(0, h * 0.79, 0.12), w * 0.19, 0.09, IVORY)
+
+
+func _disc_mesh() -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for segment in 32:
+		for point: Vector2 in [
+			Vector2.ZERO,
+			Vector2.from_angle(TAU * (segment + 1) / 32.0),
+			Vector2.from_angle(TAU * segment / 32.0),
+		]:
+			surface.set_normal(Vector3.BACK)
+			surface.add_vertex(Vector3(point.x, point.y, 0))
+	return surface.commit()
+
+
+func _strut(start: Vector3, end: Vector3, width: float, depth: float, finish: int) -> void:
+	var direction := end - start
+	var upright := direction.normalized()
+	var across := upright.cross(Vector3.BACK)
+	var frame := _frame
+	_frame = frame * Transform3D(Basis(across, upright, Vector3.BACK), (start + end) / 2.0)
+	_block(Vector3.ZERO, Vector3(width, direction.length() + width * 0.42, depth), finish)
+	_frame = frame
+
+
+func _rose_petal(p: Vector3, radius: float, width: float, finish: int) -> void:
+	for segment in 16:
+		var start := Vector2.from_angle(TAU * segment / 16.0) * radius
+		var end := Vector2.from_angle(TAU * (segment + 1) / 16.0) * radius
+		_strut(p + Vector3(start.x, start.y, 0), p + Vector3(end.x, end.y, 0), width, width, finish)
+
+
+func _rose(p: Vector3, radius: float) -> void:
+	for rim: Vector3 in [Vector3(1.19, 0, IVORY), Vector3(1.08, 0.04, SHADOW),
+			Vector3(1.02, 0.08, IVORY), Vector3(0.94, 0.12, GLASS)]:
+		_batch(_rose_disc, int(rim.z), p + Vector3.BACK * rim.y,
+			Vector3(radius * rim.x, radius * rim.x, 1))
+	var tracery := p + Vector3.BACK * 0.21
+	_rose_petal(tracery, radius * 0.85, 0.15, IVORY)
+	_rose_petal(tracery, radius * 0.27, 0.14, IVORY)
+	_rose_petal(tracery + Vector3.BACK * 0.014, radius * 0.18, 0.11, GOLD)
+	for petal in 10:
+		var axis := TAU * petal / 10.0
+		var radial := Vector3(cos(axis), sin(axis), 0)
+		_rose_petal(tracery + radial * radius * 0.69, radius * 0.14, 0.13, IVORY)
+		_strut(tracery + radial * radius * 0.27, tracery + radial * radius * 0.55, 0.15, 0.19, IVORY)
+
+
+func _nave() -> void:
+	_block(Vector3(0, 23.7, -91), Vector3(17, 25.4, 29))
+	_block(Vector3(0, 24.5, -75.9), Vector3(15.7, 26.0, 2.0), IVORY)
+	_block(Vector3(0, 36.35, -91), Vector3(18, 0.68, 29.6), IVORY)
+	_gable(Vector3(0, 36.3, -91), Vector3(17.7, 9.2, 29.6), TEAL)
+	_gable(Vector3(0, 36.2, -74.98), Vector3(16, 9.0, 0.72), IVORY)
+	var front := -74.55
+	_batch(_lancet, SHADOW, Vector3(0, 18.6, front), Vector3(12.6, 24.7, 1))
+	_batch(_lancet, STONE, Vector3(0, 18.9, front + 0.05), Vector3(11.9, 23.6, 1))
+	_rose(Vector3(0, 34.0, front + 0.1), 3.75)
+	for slot in range(-2, 3):
+		_window(Vector3(slot * 2.13, 20.8, front + 0.2), 1.66, 8.1 - absf(slot) * 0.63)
+	for side: int in [-1, 1]:
+		var edge := Vector3(side * 7.9, 36.1, front)
+		var crown := Vector3(0, 45.25, front)
+		_strut(edge, crown, 0.52, 0.8, IVORY)
+		for crock in range(1, 7):
+			var tooth := edge.lerp(crown, crock / 7.0)
+			_finial(tooth + Vector3.UP * 0.14, 0.78, IVORY)
+		_pinnacle(Vector3(side * 6.2, 36.2, -75.02), 0.55, 6.2)
+	_finial(Vector3(0, 45.25, front), 2.1, GOLD)
+
+
+func _aisle(side: int) -> void:
+	var x := side * 13.95
+	_block(Vector3(x, 17.65, -90.5), Vector3(10.9, 13.3, 29.2))
+	_block(Vector3(x, 24.35, -90.5), Vector3(11.4, 0.62, 29.4), IVORY)
+	_gable(Vector3(x, 24.62, -90.5), Vector3(11.4, 3.5, 28.5), TEAL)
+	var rotation := Basis(Vector3.UP, side * PI / 2.0)
+	for bay in 5:
+		var z := -77.4 - bay * 6.0
+		_frame = Transform3D(rotation, Vector3(side * 19.44, 0, z - 2.52))
+		_window(Vector3(0, 13.25, 0), 3.25, 9.2)
+		_frame = Transform3D(rotation, Vector3(side * 8.54, 0, z - 2.65))
+		_window(Vector3(0, 28.1, 0), 2.42, 6.7)
+		_frame = Transform3D.IDENTITY
+		var buttress := Vector3(side * 19.45, 11.0, z)
+		_pinnacle(buttress, 1.05, 17.6)
+		for start_height: float in [23.9, 26.0]:
+			var previous := Vector3(buttress.x, start_height, z)
+			for segment in range(1, 13):
+				var t := segment / 12.0
+				var next := Vector3(lerpf(buttress.x, side * 8.45, t),
+					start_height + 7.9 * sqrt(t), z)
+				_strut(previous, next, 0.26 if start_height < 25.0 else 0.62, 0.85, IVORY)
+				previous = next
+	_window(Vector3(x, 13.1, -75.86), 4.6, 9.7)
+
+
+func _pinnacle(p: Vector3, radius: float, height: float) -> void:
+	_block(p + Vector3.UP * 0.31, Vector3(radius * 1.95, 0.62, radius * 1.95), SHADOW)
+	_round(p + Vector3.UP * 0.5, radius, height * 0.58, 0.72, IVORY, 8)
+	_round(p + Vector3.UP * height * 0.61, radius * 0.86, 0.32, 0.84, IVORY, 8)
+	_round(p + Vector3.UP * (height * 0.61 + 0.31), radius * 0.73, height * 0.36, 0.06, STONE, 8)
+	_finial(p + Vector3.UP * height * 0.94, height * 0.12, IVORY)
+
+
+func _belfry(p: Vector3, radius: float, tip: float) -> void:
+	var height := tip - p.y
+	var waist := height * 0.54
+	var crown := height * 0.76
+	_round(p, radius, waist, 0.98, STONE, 8)
+	_round(p + Vector3.UP * waist, radius * 0.79, crown - waist, 0.81, IVORY, 8)
+	for band: float in [3.3, waist * 0.53, waist, crown]:
+		_round(p + Vector3.UP * (band - 0.42), radius * (1.05 if band <= waist else 0.72), 0.42, 0.96, IVORY, 8)
+	for face in 8:
+		var angle := (face + 0.5) * TAU / 8.0
+		_frame = Transform3D(Basis(Vector3.UP, angle), p)
+		_window(Vector3(0, waist * 0.2, radius * 0.930), radius * 0.62, waist * 0.3)
+		_window(Vector3(0, waist * 0.6, radius * 0.923), radius * 0.68, waist * 0.37)
+		_window(Vector3(0, waist + 0.75, radius * 0.743), radius * 0.48, (crown - waist) * 0.65)
+		_frame = Transform3D.IDENTITY
+		var radial := Vector3.BACK.rotated(Vector3.UP, face * TAU / 8.0)
+		if face % 2 == 0:
+			_pinnacle(p + radial * radius * 0.95, radius * 0.19, waist * 1.18)
+			_pinnacle(p + Vector3.UP * waist + radial * radius * 0.72, radius * 0.18, (tip - p.y) * 0.28)
+	var spire := p + Vector3.UP * crown
+	_round(spire, radius * 0.7, (tip - spire.y) * 0.51, 0.52, STONE, 8)
+	_round(spire + Vector3.UP * (tip - spire.y) * 0.51, radius * 0.364,
+		(tip - spire.y) * 0.43, 0.06, IVORY, 8)
+	_finial(Vector3(p.x, tip - 1.3, p.z), 1.3, GOLD)
+
+
+func _finial(p: Vector3, h: float, finish: int = GOLD) -> void:
+	_round(p, h * 0.11, h * 0.32, 1.7, finish, 8)
+	_round(p + Vector3.UP * h * 0.32, h * 0.187, h * 0.68, 0, finish, 8)
+
 
 
 func _column(p: Vector3, h: float, r: float) -> void:
@@ -153,7 +293,7 @@ func _gate() -> void:
 	for y in [1.1, 4.7]:
 		_block(entry + Vector3(0, y, 0.22), Vector3(4.69, 0.14, 0.1), GOLD)
 	_block(Vector3(0, 20.6, -69), Vector3(7, 0.48, 6.6), IVORY)
-	_gable(Vector3(0, 20.8, -69), Vector3(7.5, 4.7, 7.1), TEAL)
+	_gable(Vector3(0, 20.8, -69), Vector3(7.5, 4.7, 7.1), SHADOW)
 	_gable(Vector3(0, 20.8, -65.48), Vector3(7, 4.5, 0.43), IVORY)
 	_window(Vector3(0, 21, -65.23), 1.32, 2.48)
 	_finial(Vector3(0, 25.3, -65.5), 1.6)
@@ -161,83 +301,3 @@ func _gate() -> void:
 
 func _gable(base: Vector3, size: Vector3, finish: int) -> void:
 	_batch(_prism, finish, base + Vector3.UP * size.y * 0.5, size)
-
-
-func _hall(p: Vector3, w: float, d: float, storeys: int, bays: int) -> void:
-	var h := storeys * 4.4
-	_block(p + Vector3.UP * h * 0.5, Vector3(w, h, d))
-	for level in storeys:
-		var course := p + Vector3.UP * level * 4.4
-		_block(course, Vector3(w + 0.56, 0.35, d + 0.56), IVORY)
-		for face in 4:
-			var width := w if face % 2 == 0 else d
-			var depth := d if face % 2 == 0 else w
-			var count := bays if face % 2 == 0 else roundi(d / 3)
-			_frame = Transform3D(Basis(Vector3.UP, face * PI / 2), course)
-			for bay in count:
-				var x := width * ((bay + 0.5) / count - 0.5)
-				_window(Vector3(x, 0.7, depth/2 + 0.03), 1.26, 2.96)
-		_frame = Transform3D.IDENTITY
-	var roof := p + Vector3.UP * h
-	_block(roof, Vector3(w + 1, 0.61, d + 1), IVORY)
-	_frame = Transform3D(Basis(Vector3.UP, PI/2), roof)
-	var rise := minf(7, d * 0.5)
-	_gable(Vector3.UP * 0.3, Vector3(d + 1.5, rise, w + 1), TEAL)
-	_frame = Transform3D.IDENTITY
-	_block(roof + Vector3.UP * (rise + 0.3), Vector3(w + 1, 0.21, 0.32), GOLD)
-	for slot in range(0, bays, 2):
-		var dormer := roof + Vector3(w * ((slot + 0.5)/bays - 0.5), 0.24, d/2)
-		_block(dormer + Vector3(0, 1.3, -1.9), Vector3(2.04, 2.6, 4))
-		_window(dormer + Vector3(0, 0.24, 0.13), 1.02, 2.03)
-		_gable(dormer + Vector3(0, 2.6, -2.1), Vector3(2.6, 1.85, 5), PATINA)
-		_finial(dormer + Vector3(0, 4.4, 0.14), 0.83)
-
-
-func _finial(p: Vector3, h: float) -> void:
-	_round(p, h * 0.08, h * 0.29, 1.8, GOLD, 8)
-	_round(p + Vector3.UP * h * 0.29, h * 0.14, h * 0.71, 0, GOLD, 8)
-
-
-func _tower(p: Vector3, r: float, h: float, rise: float) -> void:
-	_round(p, r, h, 1, STONE)
-	_round(p - Vector3.UP * 0.5, r + 0.45, 1.5, 0.93, SHADOW)
-	var roof := p + Vector3.UP * h
-	var levels := floori(h / 5)
-	for level in levels:
-		var course := p + Vector3.UP * (h - 1.2 - (level + 1) * 5)
-		_round(course, r + 0.14, 0.28, 1, IVORY)
-		for bay in 8:
-			_frame = Transform3D(Basis(Vector3.UP, PI * bay/4), course)
-			_window(Vector3(0, 0.74, r + 0.015), r * 0.39, 3.1)
-		_frame = Transform3D.IDENTITY
-	_round(roof - Vector3.UP * 1.24, r, 0.78, 1.15, SHADOW)
-	_round(roof - Vector3.UP * 0.46, r * 1.16, 0.46, 1, IVORY)
-	_spire(roof, r * 1.26, rise)
-
-
-func _spire(p: Vector3, r: float, h: float) -> void:
-	_round(p, r, 0.18, 1, GOLD)
-	p.y += 0.18
-	_round(p, r, h * 0.22, 0.63, TEAL)
-	p.y += h * 0.22
-	_round(p, r * 0.65, h * 0.78, 0.055, PATINA)
-	_round(p, r * 0.68, 0.16, 1, BRONZE)
-	_round(p + Vector3.UP * h * 0.42, r * 0.35, 0.12, 1, GOLD)
-	_finial(p + Vector3.UP * h * 0.77, h * 0.22)
-
-
-func _lantern(p: Vector3) -> void:
-	_round(p, 4.55, 6, 1, STONE)
-	_round(p + Vector3.UP * 5, 4.6, 1, 1.13, IVORY)
-	_round(p + Vector3.UP * 6, 5.4, 3, 0.58, TEAL)
-	var terrace := p + Vector3.UP * 9
-	_round(terrace, 3.25, 0.4, 1, GOLD)
-	for bay in 8:
-		var radial := Vector3.BACK.rotated(Vector3.UP, PI * bay / 4)
-		_column(terrace + radial * 2.48, 5.25, 0.33)
-		if bay % 2 == 0:
-			var pinnacle := p + radial * 5
-			_round(pinnacle, 0.83, 8, 1, IVORY)
-			_spire(pinnacle + Vector3.UP * 8, 1.09, 4)
-	_round(terrace + Vector3.UP * 5.25, 3.18, 0.5, 1.04, IVORY)
-	_spire(terrace + Vector3.UP * 5.75, 3.58, 8.25)

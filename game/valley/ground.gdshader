@@ -1,9 +1,20 @@
 shader_type spatial;
+uniform sampler2D street_color : source_color,filter_linear_mipmap_anisotropic;
+uniform sampler2D street_normal : hint_normal,filter_linear_mipmap_anisotropic;
+uniform sampler2D street_rough : filter_linear_mipmap;
+uniform sampler2D field_color : source_color,filter_linear_mipmap_anisotropic;
+uniform sampler2D field_normal : hint_normal,filter_linear_mipmap_anisotropic;
+uniform sampler2D field_rough : filter_linear_mipmap;
+uniform sampler2D cliff_color : source_color,filter_linear_mipmap_anisotropic;
+uniform sampler2D cliff_normal : hint_normal,filter_linear_mipmap_anisotropic;
+uniform sampler2D cliff_rough : filter_linear_mipmap;
 varying vec3 world;
 varying float grade;
 void vertex(){
     world = VERTEX;
     grade = NORMAL.y;
+    TANGENT = normalize(cross(NORMAL,vec3(0.,0.,1.)));
+    BINORMAL = normalize(cross(NORMAL,TANGENT));
 }
 float hash(vec2 p){
     vec3 a = fract(p.xyx * vec3(0.1031,0.1030,0.0973));
@@ -39,6 +50,20 @@ void fragment(){
     // Soft cloud shadows travel over the foothills.
     float cover = noise2(p*.021 - TIME*vec2(.015,.006));
     c *= mix(vec3(.49,.61,.77),vec3(1.),smoothstep(.24,.57,cover));
+    float square = smoothstep(24.,29.,p.y)*(1.-smoothstep(65.,70.,p.y))*smoothstep(-15.,-12.,p.x)*(1.-smoothstep(1.,4.,p.x));
+    float paving = max(square,trail);
+    float wall = 1.-smoothstep(.59,.87,grade);
+    vec2 street = p/3.4;
+    vec2 field = p/5.;
+    vec2 cliff = vec2(p.x+p.y*.47,world.y)/8.;
+    vec3 tiles = texture(street_color,street).rgb*vec3(1.46,1.28,1.08);
+    vec3 turf = texture(field_color,field).rgb;
+    vec3 face = texture(cliff_color,cliff).rgb;
+    c *= mix(vec3(1.),.66+1.95*turf,1.-smoothstep(27.,94.,length(p)));
+    c = mix(c,tiles*(.74+.45*n),paving*.91);
+    c = mix(c,c*(.47+2.6*face),wall*.91);
     ALBEDO = c;
-    ROUGHNESS = .96;
+    NORMAL_MAP = mix(mix(texture(field_normal,field).rgb,texture(street_normal,street).rgb,paving),texture(cliff_normal,cliff).rgb,wall);
+    NORMAL_MAP_DEPTH = mix(.32,.68,max(wall,paving))*(1.-smoothstep(15.,58.,length(VERTEX)));
+    ROUGHNESS = .47+.52*mix(mix(texture(field_rough,field).r,texture(street_rough,street).r,paving),texture(cliff_rough,cliff).r,wall);
 }

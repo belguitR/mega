@@ -24,7 +24,7 @@ func build(height: Callable, seed_value: int) -> void:
 
 func _oaks() -> void:
 	# These two old oaks frame the castle from the initial overlook.
-	var landmarks := [Vector2(-28, 29), Vector2(9, 29), Vector2(-40, -26), Vector2(33, -29)]
+	var landmarks := [Vector2(-28, 29), Vector2(9, 29), Vector2(-40, -26), Vector2(57, -38), Vector2(11,39), Vector2(-8,24), Vector2(-12,-34), Vector2(14,-38)]
 	for point: Vector2 in landmarks:
 		var ground := _ground(point)
 		if ground > 1.0:
@@ -98,6 +98,8 @@ func _oak(root: Vector3, size: float) -> void:
 		_branch(root + Vector3.UP * 0.62 * size, foot, 0.36 * size)
 
 	var warmth := _rng.randf()
+	if absf(root.x)<18 or warmth>.76:
+		warmth = 1.0
 	var top := fork + (lean * 0.7 + Vector3.UP * 3.3 * size)
 	_branch(fork, top, 0.32 * size)
 	_crown(top + Vector3.UP * size, Vector3(6.7, 4.8, 6.1) * size, warmth, 0.74)
@@ -182,7 +184,7 @@ func _stones() -> void:
 			var x := _rng.randf_range(-120,120)
 			var bank := 1 if index % 2 == 0 else -1
 			point = Vector2(x,preload("res://valley/terrain.gd").channel(x) + bank*_rng.randf_range(15.7,18.3))
-			if absf(x)<7:
+			if absf(x)<7 or (x>8 and x<23 and bank>0):
 				continue
 		elif not _allowed(point):
 			continue
@@ -298,6 +300,8 @@ func _ground(point: Vector2) -> float:
 
 
 func _allowed(point: Vector2) -> bool:
+	if Rect2(16,-32,45,19).has_point(point) or Rect2(-16,26,13,42).has_point(point) or Rect2(10,9,15,14).has_point(point):
+		return false
 	return not (absf(point.x) < 6.0 and point.y > -70.0) and point.distance_squared_to(Vector2(0.0, -87.0)) > 900.0 and _ground(point) > 1.0 and _ground(point)<18.0
 
 

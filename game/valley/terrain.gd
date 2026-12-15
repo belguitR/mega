@@ -1,39 +1,26 @@
 extends RefCounted
 
-const KEEP := Vector2(0, -87)
-var noise := FastNoiseLite.new()
-
-func _init(world_seed: int) -> void:
-    noise.seed = world_seed
-    noise.frequency = 0.012
-    noise.fractal_octaves = 4
-    noise.fractal_gain = 0.44
+const RELIEF := preload("res://assets/vale/relief.res")
 
 static func channel(x: float) -> float:
     return smoothstep(7.0, 62.0, absf(x)) * (sin(x * 0.037) * 13.0 + sin(x * 0.081) * 4.0)
 
+# Map the 1 m playable grid and 4 m skyline to the same baked height field.
+func sample_axis(value: float) -> float:
+    return clampf(192 + signf(value)*(minf(absf(value),128)+maxf(0,absf(value)-128)*.25),0,384)
+
 func height(x: float, z: float) -> float:
-    var p := Vector2(x, z)
-    var d := absf(z - channel(x))
-    var shore := -4.0 + 5.2 * smoothstep(9.0, 20.0, d)
-    if d < 20.0:
-        return shore
-    var slope := noise.get_noise_2d(x, z)
-    var hills := 8.0 + 11.0 * slope + 7.0 * noise.get_noise_2d(x * 0.47, z * 0.47)
-    var ground := lerpf(shore, maxf(2.0, hills), smoothstep(20.0, 54.0, d))
-    var road := 5.0 + 5.0 * smoothstep(28.0, 60.0, -z) + 4.0 * smoothstep(27.0, 70.0, z)
-    var approach := smoothstep(19.0, 27.0, d) * (1.0 - smoothstep(5.0, 22.0, absf(x)))
-    ground = lerpf(ground, road, approach * (1.0 - smoothstep(100.0, 135.0, absf(z))))
-    ground = lerpf(10.0, ground, smoothstep(29.0, 46.0, p.distance_to(KEEP)))
-    var ridge := smoothstep(128.0, 295.0, p.length())
-    if ridge == 0.0:
-        return ground
-    # Lower the skyline behind the palace and put the highest peaks out on its flanks.
-    var saddle := smoothstep(25.0, 190.0, absf(x - z*0.12))
-    var crest := 1.0 - absf(noise.get_noise_2d(x*0.48 + 110.0, z*0.47))
-    var scree := noise.get_noise_2d(x*1.6,z*1.6)
-    var relief := 12.0 + crest*crest*(35.0+saddle*61.0) + slope*29.0 + scree*10.0
-    return ground + ridge * relief * smoothstep(20.0, 78.0, d)
+    var u := sample_axis(x)
+    var v := sample_axis(z)
+    var i := mini(383,int(u))
+    var j := mini(383,int(v))
+    var a := RELIEF.get_pixel(i,j).r
+    var b := RELIEF.get_pixel(i+1,j+1).r
+    u -= i
+    v -= j
+    if u>v:
+        return (1-u)*a + (u-v)*RELIEF.get_pixel(i+1,j).r + v*b
+    return (1-v)*a + (v-u)*RELIEF.get_pixel(i,j+1).r + u*b
 
 # Nested spacing preserves one shared vertex at every boundary.
 func mesh() -> ArrayMesh:
@@ -50,7 +37,7 @@ func mesh() -> ArrayMesh:
     for j in width:
         for i in width:
             var k := i + j * width
-            points[k] = Vector3(grid[i], height(grid[i], grid[j]), grid[j])
+            points[k] = Vector3(grid[i], RELIEF.get_pixel(i,j).r, grid[j])
             if i > 0 and j > 0:
                 indices.append_array(PackedInt32Array([k-width-1,k-width,k,k-width-1,k,k-1]))
     for j in width:

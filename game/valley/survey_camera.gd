@@ -1,11 +1,11 @@
 extends Camera3D
 ## Editor-style navigation, with a minimum altitude supplied by the active terrain.
 const VIEWS := [
-    [Vector3(-17, 9.5, 51), Vector3(3, 10, -15)],
-    [Vector3(0, 7, 29), Vector3(0, 14, -74)],
-    [Vector3(42, 8, 24), Vector3(0, 4, -5)],
+    [Vector3(1, 9, 48), Vector3(-5, 12, 14)],
+    [Vector3(-3, 7, 27), Vector3(1, 25, -74)],
+    [Vector3(6, 6, 26), Vector3(17, 5, 12)],
     [Vector3(-64, 69, 92), Vector3(0, 4, -30)],
-    [Vector3(19, 17, -26), Vector3(0, 25, -87)]
+    [Vector3(53, 6, 9), Vector3(13, 19, -40)]
 ]
 
 var ground_height: Callable

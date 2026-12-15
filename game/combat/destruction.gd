@@ -10,6 +10,9 @@ func setup(valley: Node) -> void:
     var terrain_shape := CollisionShape3D.new()
     terrain_body.add_child(terrain_shape)
     terrain_shape.shape = valley.terrain.mesh.create_trimesh_shape()
+    for bounds in valley.fixed_bounds():
+        var fixed := _solid(bounds)
+        fixed.set_meta("kind","Foundation")
     for building in [valley.buildings.bridge, valley.buildings.palace, valley.vegetation]:
         for node in building.get_children():
             if node is MultiMeshInstance3D and node.has_meta("placements"):

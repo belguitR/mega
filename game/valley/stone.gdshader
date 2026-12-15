@@ -1,6 +1,7 @@
 shader_type spatial;
 varying vec3 world;
 varying vec3 orientation;
+uniform sampler2D patina_map : source_color,filter_linear_mipmap_anisotropic;
 uniform vec4 tint : source_color;
 void vertex(){
     world = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
@@ -16,6 +17,8 @@ void fragment(){
     float face = 1.-smoothstep(.3,.7,abs(orientation.y));
     float patina = sin(world.y*3.+world.x*.67)*cos(world.z+world.y)*.025;
     vec3 stone = tint.rgb * (.91 + patina + (grain*.14-edge*.14)*face);
+    vec2 uv = mix(p, world.xz,step(.6,abs(orientation.y))) * .33;
+    stone *= .68 + .84 * texture(patina_map,uv).rgb;
     float splash = (1.-smoothstep(.15,1.35,world.y))*.65;
     ALBEDO = mix(stone,stone*vec3(.31,.53,.42),splash);
     ROUGHNESS = .92;

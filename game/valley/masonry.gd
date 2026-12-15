@@ -36,6 +36,7 @@ func build() -> void:
 			var limestone := ShaderMaterial.new()
 			limestone.shader = preload("res://valley/stone.gdshader")
 			limestone.set_shader_parameter("tint",color)
+			limestone.set_shader_parameter("patina_map",preload("res://assets/vale/rough_plaster_03.jpg"))
 			_materials.append(limestone)
 		elif _materials.size() in [TEAL, PATINA] and _uses_slate():
 			var tiles := ShaderMaterial.new()
