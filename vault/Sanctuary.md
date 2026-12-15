@@ -5,20 +5,23 @@ The playable map combines the first two panels below. Follow the cobbled market 
 ![Market approach in Godot](images/arrival.png)
 ![Abbey approach](images/abbey.png)
 ![Mill](images/mill.png)
+![River escarpment](images/falls.png)
 
 ## Construction
 
 The relief is a fixed height field. [The offline bake](../game/bake_vale.gd) reshapes the original valley into a market terrace and a raised eastern escarpment. Run `godot --headless --path game --script bake_vale.gd` only when editing that source. Rendering, walking and collision use the same samples. The N key no longer regenerates the world. Fine vegetation and field stones use repeatable scatter.
 
-The abbey, market row, bridge, mill and cascades have fixed positions. The buildings are exteriors with approximate collision. The merchants reuse caster meshes and have idle poses only. They are scenery. The waterwheel and falls are visual effects.
+The abbey, market row, bridge, mill and cascades have fixed positions. The buildings are exteriors with approximate collision. Four vendors greet shoppers at the stalls. Four shoppers follow short routes, yield to the player and stop to browse. They use a lighter version of the caster skeleton. These ambient characters have no trading or damage system. The waterwheel and falls are visual effects.
 
 ## Texture sources
 
 [Poly Haven CC0 assets](https://polyhaven.com/license) include [Cobblestone Floor 08](https://polyhaven.com/a/cobblestone_floor_08), [Grass Path 2](https://polyhaven.com/a/grass_path_2), [Rock Face 03](https://polyhaven.com/a/rock_face_03), [Wood Table 001](https://polyhaven.com/a/wood_table_001) and [Rough Plaster 03](https://polyhaven.com/a/rough_plaster_03). The ground blends 1K color, normal and roughness maps.
 
+The oak trunks use [Jolcham oak bark](https://polyhaven.com/a/jolcham_oak_bark_01). The rock and verge meshes are derived from [Boulder 01](https://polyhaven.com/a/boulder_01), [Fern 02](https://polyhaven.com/a/fern_02), [Gazania](https://polyhaven.com/a/flower_gazania) and [Heliophila](https://polyhaven.com/a/flower_heliophila). All are from the same CC0 collection. To rebuild those meshes, extract the 1K glTF downloads under test-results/ASSET_ID/ with their textures and run `blender -b --factory-startup -P art/botany.py`. The shipped meshes are already optimized.
+
 ## Performance
 
-A local 120-frame check at 1920 × 1080 on the RTX 3050 Laptop GPU averaged 55 FPS in the market survey and 49 FPS with a full Sunfire plume held on the sentinel. Both use a stationary camera. These are short rendering samples with a 60 FPS target. Run `godot --path game --script verify_valley.gd -- --benchmark` and `godot --path game --script verify_fire.gd -- --benchmark` separately.
+A local 120-frame check at 1920 × 1080 on the RTX 3050 Laptop GPU averaged 57 FPS in the market survey and 51 FPS with a full Sunfire plume held on the sentinel. Both use a stationary camera. These are short rendering samples with a 60 FPS target. Run `godot --path game --script verify_valley.gd -- --benchmark` and `godot --path game --script verify_fire.gd -- --benchmark` separately.
 
 ## Original concept board
 

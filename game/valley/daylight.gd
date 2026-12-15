@@ -7,6 +7,10 @@ var sun := DirectionalLight3D.new()
 var sky_mat := ShaderMaterial.new()
 var river := ShaderMaterial.new()
 
+const DAY_AMBIENT := Color("c8dff6")
+const DAY_FOG := Color("b4d2ec")
+const DAY_AMBIENT_ENERGY := 0.46
+
 func setup(camera: Camera3D) -> void:
     # The combat scene modulates this environment through set_eclipse().
     sky_mat.shader = preload("res://valley/sky.gdshader")
@@ -15,18 +19,18 @@ func setup(camera: Camera3D) -> void:
     env.sky.radiance_size = Sky.RADIANCE_SIZE_64
     env.background_mode = Environment.BG_SKY
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color = Color("c2dfff")
-    env.ambient_light_energy = 0.40
+    env.ambient_light_color = DAY_AMBIENT
+    env.ambient_light_energy = DAY_AMBIENT_ENERGY
     env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
     env.tonemap_mode = Environment.TONE_MAPPER_ACES
     env.tonemap_exposure = 0.78
     env.adjustment_enabled = true
-    env.adjustment_saturation = 1.13
-    env.adjustment_contrast = 1.05
+    env.adjustment_saturation = 1.06
+    env.adjustment_contrast = 1.02
     env.ssao_enabled = true
     env.fog_enabled = true
-    env.fog_light_color = Color("add5f2")
-    env.fog_density = 0.00132
+    env.fog_light_color = DAY_FOG
+    env.fog_density = 0.00148
     env.fog_sky_affect = 0.08
     env.volumetric_fog_enabled = true
     env.volumetric_fog_density = 0.00027
@@ -56,8 +60,10 @@ func set_eclipse(amount: float) -> void:
         return
     eclipse = clampf(amount,0,1)
     sky_mat.set_shader_parameter("eclipse",eclipse)
-    env.ambient_light_color = Color("c2dfff").lerp(Color("ac7afc"),eclipse)
-    env.fog_light_color = Color("add5f2").lerp(Color("7645b2"),eclipse)
+    env.ambient_light_color = DAY_AMBIENT.lerp(Color("ac7afc"),eclipse)
+    env.ambient_light_energy = lerpf(DAY_AMBIENT_ENERGY, 0.40, eclipse)
+    env.fog_light_color = DAY_FOG.lerp(Color("7645b2"),eclipse)
+    env.fog_density = lerpf(0.00148, 0.00132, eclipse)
     env.volumetric_fog_albedo = Color("cee6fc").lerp(Color("9a66ed"),eclipse)
     env.glow_enabled = eclipse > 0.01
     env.glow_intensity = eclipse * 1.15
@@ -72,7 +78,7 @@ func advance(delta: float) -> void:
 func update_light() -> void:
     var phase := sin(clock)
     sun.rotation_degrees = Vector3(-35 + phase*17, 48 + sin(clock*0.5)*38, 0)
-    sun.light_color = Color("ffe8bb").lerp(Color("ffb976"),maxf(0,phase))
+    sun.light_color = Color("ffedcf").lerp(Color("ffc591"),maxf(0,phase))
     sun.light_color = sun.light_color.lerp(Color("bd91ff"),eclipse)
     sun.light_energy = (1.03 - phase * 0.12) * (1.0 - .78*eclipse)
     sky_mat.set_shader_parameter("sun_direction", sun.basis.z)

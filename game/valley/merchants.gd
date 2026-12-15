@@ -1,54 +1,58 @@
 extends Node3D
-## Reuse the fitted head and garments without loading combat logic or weapons.
-const MODEL := preload("res://assets/caster.glb")
-const COLORS := ["23605e","8e412a","30465d","694059"]
+## Short, disjoint trips from the riverside road to each fruit stand.
+const Resident := preload("res://valley/resident.gd")
+const DEPARTURES := [Vector2(-1.6,28),Vector2(-1.75,45.9),Vector2(-1.5,47.5),Vector2(-1.95,66)]
+const STARTS := [.71,.28,.05,.97]
 var heads: Array[MeshInstance3D] = []
+var vendors: Array[Resident] = []
+var shoppers: Array[Resident] = []
+var player: Node3D
 var elapsed := 0.0
+var height: Callable
 
-func build(height: Callable) -> void:
-    for index in 4:
-        var z := 32.0+index*10
-        var resident := Node3D.new()
-        add_child(resident)
-        resident.position = Vector3(-5.45,height.call(-10,z),z+(2.02 if index%2==0 else -2.02))
-        resident.rotation.y = -PI/2
-        resident.scale = Vector3.ONE*(1.04+index*.019)
-        var model := MODEL.instantiate()
-        var coat := StandardMaterial3D.new()
-        coat.albedo_color = Color(COLORS[index])
-        coat.roughness = .92
-        for part in model.get_children():
-            if part.name not in ["Portrait","Visage","Locks","Sleeve","Bracer"]:
-                continue
-            part.owner = null
-            model.remove_child(part)
-            resident.add_child(part)
-            part.visibility_range_end = 42
-            for slot in part.mesh.get_surface_count():
-                var mat: Material = part.mesh.surface_get_material(slot)
-                if mat and mat.resource_name in ["Midnight silk","Aubergine folds"]:
-                    part.set_surface_override_material(slot,coat)
-            if part.name == "Portrait":
-                heads.append(part)
-            if part.name in ["Sleeve","Bracer"]:
-                var upper: bool = part.name=="Sleeve"
-                part.position = Vector3(.176,1.22,0) if upper else Vector3(.176,1.045,-.146)
-                part.rotation.x = .69 if upper else 1.49
-                var left = part.duplicate()
-                left.position.x *= -1
-                resident.add_child(left)
+func build(terrain: Callable) -> void:
+    height = terrain
+    var face := Resident.bare_head()
+    for i in 4:
+        var z := 32.0+10*i
+        var stall := z+(2.02 if i%2==0 else -2.02)
+        var vendor := Resident.new()
+        add_child(vendor)
+        vendor.dress(i,face)
+        vendor.position = Vector3(-5.53,height.call(-10,z),stall)
+        vendor.rotation.y = -PI/2
+        heads.append(vendor.head)
+        vendors.append(vendor)
         var lantern := OmniLight3D.new()
         lantern.position = Vector3(.35,1.67,-.78)
         lantern.omni_range = 2.45
         lantern.light_color = Color("ffdea3")
         lantern.light_energy = 1.15
-        resident.add_child(lantern)
-        model.free()
+        vendor.add_child(lantern)
+
+        var shopper := Resident.new()
+        shoppers.append(shopper)
+        add_child(shopper)
+        shopper.dress(i+4,face)
+        shopper.road = DEPARTURES[i]
+        shopper.counter = Vector2(-3.48,stall)
+        var point := shopper.road.lerp(shopper.counter,STARTS[i])
+        shopper.position = _ground(point.x,point.y)
+        shopper.rotation.y = point.direction_to(shopper.counter).angle_to(Vector2.UP)
+    _process(0.)
+
+func _ground(x: float, z: float) -> Vector3:
+    return Vector3(x,height.call(x,z),z)
 
 func _process(delta: float) -> void:
     elapsed += delta
-    for i in heads.size():
-        var phase := elapsed+i*2.7
-        heads[i].rotation.y = .36*sin(phase*.83)
-        heads[i].rotation.x = -.12+.14*cos(phase*1.3)
-        heads[i].set_blend_shape_value(0,1.0-smoothstep(.02,.11,absf(fposmod(phase,4.2)-1.9)))
+    var visitor := player.position if is_instance_valid(player) else Vector3(0,0,-100)
+    for i in shoppers.size():
+        var shopper := shoppers[i]
+        var vendor := vendors[i]
+        var time := elapsed+i*2.7
+        shopper.visit(delta,_ground,visitor)
+        shopper.pose(time,delta,visitor,0.)
+        var customer := shopper.position if shopper.position.distance_to(vendor.position)<3.1 else visitor
+        var gesture := .24+.13*sin(time*3.1) if shopper.browsing else 0.
+        vendor.pose(time+1.3,delta,customer,gesture)

@@ -19,9 +19,9 @@ void fragment() {
 	float rim = pow(grazing, 4.4);
 	float edge = pow(grazing, 18.0);
 	float knots = 0.22 + 0.78 * pow(0.5 + 0.5 * sin(latitude * 49.0 + longitude * 17.0 - TIME * 5.1), 2.0);
-	ALBEDO = vec3(0.009, 0.002, 0.023);
-	ALBEDO += vec3(0.12, 0.012, 0.31) * weave * (0.1 + grazing);
-	ALBEDO += vec3(0.44, 0.09, 0.95) * threads * knots * (0.26 + 0.95 * grazing);
-	ALBEDO += vec3(0.51, 0.16, 1.0) * rim * (1.55 + 0.48 * warp);
-	ALBEDO += vec3(0.89, 0.70, 1.0) * edge * 3.2;
+	ALBEDO = vec3(0.002, 0.0004, 0.008);
+	ALBEDO += vec3(0.075, 0.01, 0.21) * weave * grazing;
+	ALBEDO += vec3(0.28, 0.044, 0.89) * threads * knots * grazing;
+	ALBEDO += vec3(0.32, 0.052, 1.0) * rim * (1.55 + 0.62 * warp);
+	ALBEDO += vec3(0.64, 0.71, 1.0) * edge * 2.7;
 }

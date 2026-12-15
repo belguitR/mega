@@ -3,8 +3,8 @@ render_mode use_half_res_pass;
 
 uniform float eclipse = 0.0;
 uniform vec3 sun_direction = vec3(-0.56, 0.53, -0.64);
-uniform vec4 horizon_color : source_color = vec4(0.66, 0.85, 0.97, 1.0);
-uniform vec4 zenith_color : source_color = vec4(0.11, 0.41, 0.78, 1.0);
+uniform vec4 horizon_color : source_color = vec4(0.71, 0.85, 0.96, 1.0);
+uniform vec4 zenith_color : source_color = vec4(0.15, 0.40, 0.72, 1.0);
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -46,15 +46,15 @@ void sky() {
 		for(int layer=0;layer<5;layer++){
 			float t = float(layer)*0.25;
 			vec2 sample_position = p + EYEDIR.xz * (t-.5) * .40;
-			float amount = cloud_density(sample_position) + .027*noise_value(sample_position*36.) - .21*(t-.33)*(t-.33);
+			float amount = cloud_density(sample_position) - .21*(t-.33)*(t-.33);
 			density = max(density, amount);
-			opacity += (1.-opacity)*smoothstep(.498,.538,amount)*.8;
+			opacity += (1.-opacity)*smoothstep(.475,.535,amount)*.8;
 		}
 		float shadow = cloud_density(p + normalize(sun.xz) * 0.20);
 		float thickness = smoothstep(0.47, 0.63, density);
 		float lining = clamp(0.15 + (density - shadow) * 6.0, 0.0, 1.0);
-		vec3 shade = mix(vec3(0.31, 0.45, 0.65), vec3(1.48, 1.35, 1.22), lining);
-		COLOR = mix(vec3(1.54, 1.37, 1.16), shade, thickness);
+		vec3 shade = mix(vec3(0.39, 0.52, 0.70), vec3(1.48, 1.40, 1.30), lining);
+		COLOR = mix(vec3(1.49, 1.41, 1.33), shade, thickness);
 		ALPHA = opacity * smoothstep(0.025, 0.18, height) * 0.95;
 	} else {
 		float sun_angle = max(dot(EYEDIR, sun), 0.0);

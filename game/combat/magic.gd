@@ -14,7 +14,7 @@ var _halo_mesh := QuadMesh.new()
 var _core_material := ShaderMaterial.new()
 var _disk_material := ShaderMaterial.new()
 var _ribbon_material := StandardMaterial3D.new()
-var _halo := StandardMaterial3D.new()
+var _halo := ShaderMaterial.new()
 var _charge: Node3D
 var _streams := ImmediateMesh.new()
 var _light := OmniLight3D.new()
@@ -37,24 +37,8 @@ func _ready() -> void:
 	_ribbon_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_ribbon_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_ribbon_material.vertex_color_use_as_albedo = true
-	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0.0, 0.18, 0.38, 0.69, 1.0])
-	gradient.colors = PackedColorArray([
-		Color(0.65, 0.29, 1.0, 0.12), Color(0.59, 0.26, 1.0, 0.21),
-		Color(0.46, 0.11, 0.96, 0.14), Color(0.33, 0.04, 0.79, 0.04),
-		Color(0.25, 0.01, 0.62, 0.0),
-	])
-	var texture := GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.fill = GradientTexture2D.FILL_RADIAL
-	texture.fill_from = Vector2(0.5, 0.5)
-	texture.fill_to = Vector2(1.0, 0.5)
-	_halo.albedo_texture = texture
-	_halo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_halo.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_halo.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	_halo.billboard_keep_scale = true
+	_halo.shader = preload("res://combat/magic_lens.gdshader")
+	_halo.render_priority = -1
 	_charge = _make_orb(global_position)
 	_charge.hide()
 	var stream_instance := _mesh(self, _streams, _ribbon_material)
@@ -112,19 +96,19 @@ func _draw_inflow(center: Vector3, radius: float, amount: float, clock: float) -
 	var eye := camera.global_position
 	_streams.clear_surfaces()
 	_streams.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	for arm in range(10):
+	for arm in range(7):
 		var last := Vector3.ZERO
-		for index in range(61):
-			var t := index / 60.0
+		for index in range(111):
+			var t := index / 110.0
 			var distance := radius * 1.18 + t * t * lerpf(1.6, 8.0, amount)
-			var angle := arm * 2.39996 + t * 7.7 - clock * 3.2
+			var angle := arm * 2.39996 + t * (7.4 + sin(arm * 1.7)) - clock * 1.95
 			var elevation := sin(arm * 4.812) + 0.32 * sin(angle * 0.8 - clock * 2.0)
 			var point := center + distance * Vector3(cos(angle), elevation * 0.64, sin(angle))
 			if index > 0:
 				var flow := pow(0.5 + 0.5 * sin(t * 21.0 + clock * 15.0 + arm * 3.7), 3.0)
 				var tint := VIOLET.lerp(ICE, flow)
-				tint.a = amount * sin(t * PI) * (0.24 + flow * 0.69) * smoothstep(1.8, 4.7, point.distance_to(eye))
-				_streak(_streams, last, point, eye, 0.003 + radius * (0.005 + flow * 0.011), tint)
+				tint.a = amount * sin(t * PI) * (0.11 + flow * 0.68) * smoothstep(1.8, 4.7, point.distance_to(eye))
+				_streak(_streams, last, point, eye, 0.003 + radius * (0.003 + flow * 0.008), tint)
 			last = point
 	_draw_arcs(_streams, center, eye, radius, clock, amount)
 	_streams.surface_end()

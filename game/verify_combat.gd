@@ -48,6 +48,7 @@ func run() -> void:
     scene._process(1.0)
     checks.append(scene.valley.lighting.eclipse < .01)
     var tree = scene.valley.vegetation.oaks[1]
+    checks.append(scene.valley.blocks_walk(tree.root))
     var crown: Vector3 = tree.root+Vector3.UP*tree.size*4.0
     var dest: Vector2 = scene.camera.unproject_position(crown)
     click(scene,dest,true)
@@ -74,6 +75,7 @@ func run() -> void:
         var trunk := wood.get_instance_transform(tree._slots[1])
         checks.append(trunk.basis.y.length()>1 and absf(trunk.basis.y.normalized().y)<.85)
         scene.follow()
+    checks.append(not scene.valley.blocks_walk(tree.root))
     checks.append(tree.destroyed and not scene.valley.vegetation.oaks[0].destroyed)
     scene.target(dest)
     checks.append(scene.aim.oak != tree)

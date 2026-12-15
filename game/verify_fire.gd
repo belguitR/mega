@@ -1,7 +1,7 @@
 extends SceneTree
 
 func _initialize() -> void:
-    create_timer(25).timeout.connect(func(): quit(1))
+    create_timer(55).timeout.connect(func(): quit(1))
     run.call_deferred()
 
 func select_spell(scene: Node, key: Key) -> void:
@@ -34,7 +34,8 @@ func run() -> void:
     var start: Transform3D = flock.multimesh.get_instance_transform(0)
     flock._process(.5)
     checks.append(flock.multimesh.instance_count == 22 and (DisplayServer.get_name()=="headless" or flock.multimesh.get_instance_transform(0) != start))
-    if "--capture" in OS.get_cmdline_user_args():
+    # Let the render target reach its final size before projecting a world point.
+    if "--capture" in OS.get_cmdline_user_args() or "--benchmark" in OS.get_cmdline_user_args():
         for frame in 8:
             await RenderingServer.frame_post_draw
     select_spell(scene,KEY_2)
@@ -68,6 +69,7 @@ func run() -> void:
         for frame in 120:
             scene.update_aim(pixel,0,Vector3.ZERO)
             await RenderingServer.frame_post_draw
+        checks.append(scene.burning and scene.heat==1. and scene.fire.visible and scene.aim.npc)
         print("Full beam ",root.get_texture().get_size()," FPS ",120000.0/(Time.get_ticks_msec()-start_time))
     scene.update_aim(pixel,.35,Vector3.ZERO)
     checks.append(not scene.rival.visible)

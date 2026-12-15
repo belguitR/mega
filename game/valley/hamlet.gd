@@ -1,11 +1,12 @@
 extends Node3D
 ## Market row facing the riverside road. Batch shared geometry across all four houses.
 
-const OAK := "49332a"
-const WOOD := "855533"
+const OAK := "624333"
+const WOOD := "ad774b"
 const GOLD := "e2b363"
 const LEAF := "455b2b"
-const CREAM := "e6ce9e"
+const WALLS := ["d7b889", "dfc791", "d5bc9b", "e3c9a2"]
+const GLASS := "ffc36c"
 const TEAL := "246267"
 const ROOF := ["95452f", "a04a32", "b45b3a", "bd6240", "a85234"]
 const BOX := 0
@@ -16,6 +17,7 @@ const GABLE := 3
 var _origin := Vector3.ZERO
 var _meshes: Array[Mesh] = []
 var _batches := {}
+var _linen := SurfaceTool.new()
 
 
 func build(height: Callable) -> void:
@@ -26,42 +28,66 @@ func build(height: Callable) -> void:
 	cask.radial_segments = 12
 	cask.height = 1.0
 	_meshes = [BoxMesh.new(), ball, cask, _gable_mesh()]
+	_linen.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for house in range(4):
 		var z := 32.0 + 10.0 * house
 		_origin = Vector3(-10.0, height.call(-10.0, z), z)
 		_cottage(house)
 		_market(house)
-	for key: String in _batches:
-		var batch: Dictionary = _batches[key]
-		var material := StandardMaterial3D.new()
-		material.albedo_color = Color(batch.color)
-		material.roughness = 0.9
-		if batch.color in [OAK,WOOD,CREAM]:
-			var timber: bool = batch.color != CREAM
-			material.albedo_texture = preload("res://assets/vale/wood_table_001.jpg") if timber else preload("res://assets/vale/rough_plaster_03.jpg")
-			material.albedo_color = Color(batch.color).lightened(.20 if timber else .14)
-			material.uv1_triplanar = true
-			material.uv1_world_triplanar = true
-			material.uv1_scale = Vector3.ONE*.32
-			material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_linen.generate_normals()
+	var canopies := MeshInstance3D.new()
+	canopies.mesh = _linen.commit()
+	var cloth := ShaderMaterial.new()
+	cloth.shader = preload("res://valley/market_linen.gdshader")
+	canopies.material_override = cloth
+	add_child(canopies)
+	for batch: Dictionary in _batches.values():
 		var instances := MultiMesh.new()
 		instances.transform_format = MultiMesh.TRANSFORM_3D
 		instances.mesh = _meshes[batch.shape]
+		instances.use_colors = true
 		instances.instance_count = batch.transforms.size()
 		for i: int in instances.instance_count:
+			instances.set_instance_color(i, batch.colors[i])
 			instances.set_instance_transform(i, batch.transforms[i])
 		var group := MultiMeshInstance3D.new()
 		group.multimesh = instances
-		group.material_override = material
+		group.material_override = _finish(batch.finish)
 		add_child(group)
 	_batches.clear()
 
 
+func _finish(kind: String) -> Material:
+	if kind in ["wood", "lime"]:
+		var surface := ShaderMaterial.new()
+		surface.shader = preload("res://valley/market.gdshader")
+		surface.set_shader_parameter("grain", preload("res://assets/vale/wood_table_001.jpg"))
+		surface.set_shader_parameter("lime", preload("res://assets/vale/rough_plaster_03.jpg"))
+		surface.set_shader_parameter("timber", kind == "wood")
+		return surface
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.8
+	if kind == "glass":
+		material.emission_enabled = true
+		material.emission = Color(GLASS)
+		material.emission_energy_multiplier = 1.65
+	return material
+
+
 func _part(at: Vector3, size: Vector3, color: String, shape := BOX,
 		rotation := Basis.IDENTITY) -> void:
-	var key := "%s%s" % [shape, color]
+	var finish := "plain"
+	if color in [OAK, WOOD, "a97848", "714b32", "694935"]:
+		finish = "wood"
+	elif color in WALLS or color in ROOF:
+		finish = "lime"
+	elif color == GLASS:
+		finish = "glass"
+	var key := "%s%s" % [shape, finish]
 	if not _batches.has(key):
-		_batches[key] = {"shape": shape, "color": color, "transforms": []}
+		_batches[key] = {"shape": shape, "finish": finish, "transforms": [], "colors": []}
+	_batches[key].colors.append(Color(color).srgb_to_linear())
 	_batches[key].transforms.append(Transform3D(rotation.scaled_local(size), _origin + at))
 
 
@@ -84,7 +110,7 @@ func _gable_mesh() -> Mesh:
 
 
 func _cottage(house: int) -> void:
-	var plaster: String = ["d7b889", "dfc791", "d5bc9b", "e3c9a2"][house]
+	var plaster: String = WALLS[house]
 	var eaves := 4.9 + float(house % 2) * 0.36
 	var rise := 2.4 + (0.32 if house == 2 else 0.0)
 	_part(Vector3(0, 0.18, 0), Vector3(7.7, 0.64, 7.07), "8d8073")
@@ -121,13 +147,17 @@ func _cottage(house: int) -> void:
 		var rotation := Basis(Quaternion(Vector3.UP, roof_axis.normalized()))
 		_beam(ridge, edge, 8.67, 0.17, OAK)
 		_part(edge, Vector3(8.7, 0.2, 0.2), WOOD)
+		for rafter in 13:
+			var support := edge + Vector3(-4.05 + rafter * 0.675, -0.14, 0)
+			_part(support, Vector3(0.13, 0.15, 0.62), OAK, BOX,
+				Basis(Vector3.RIGHT, side * 0.54))
 		for row in 11:
 			var point := ridge.lerp(edge, (float(row) + 0.52) / 11.0) + Vector3.UP * 0.11
 			for column in 17:
 				var x := -4.08 + 0.51 * column + 0.1 * (row % 2)
 				var tint: String = ROOF[(house + column * 7 + row * 3 + column * row) % ROOF.size()]
-				_part(point + Vector3(x, 0, 0), Vector3(0.495, 0.49, 0.115),
-					tint, BOX, rotation)
+				_part(point + Vector3(x, 0, 0), Vector3(0.497, 0.51, 0.14),
+					tint, BOX, Basis(Vector3.RIGHT, -side * 0.12) * rotation)
 		for x in [-3.76, -1.3, 1.3, 3.76]:
 			_beam(Vector3(x, 2.53, side * 3.52), Vector3(x, eaves, side * 3.52),
 				0.16, 0.17, OAK)
@@ -152,12 +182,22 @@ func _window(x: float, y: float, z: float, flowers: bool) -> void:
 	for pane in [-0.245, 0.245]:
 		for row in [-0.245, 0.245]:
 			_part(Vector3(x + face * 0.12, y + row, z + pane),
-				Vector3(0.025, 0.42, 0.41), "47433a" if row > 0.0 else "a17646")
+				Vector3(0.025, 0.42, 0.41), "475560" if row > 0.0 else "da994f")
+			for diagonal in [-1, 1]:
+				var middle := Vector3(x + face * 0.14, y + row, z + pane)
+				var offset := Vector3(0, 0.21, diagonal * 0.21)
+				_beam(middle - offset, middle + offset, 0.018, 0.019, OAK)
 	for side in [-1.0, 1.0]:
 		_part(Vector3(x, y, z + side * 0.76), Vector3(0.19, 1.08, 0.24), "694935")
+		for latch in [-0.38, 0.38]:
+			_part(Vector3(x + face * 0.10, y + latch, z + side * 0.76),
+				Vector3(0.035, 0.08, 0.23), WOOD)
 	_part(Vector3(x, y - 0.61, z), Vector3(0.39, 0.16, 1.62), WOOD)
 	if flowers:
 		_part(Vector3(x + 0.20, y - 0.55, z), Vector3(0.43, 0.23, 1.22), WOOD)
+		for trail in 7:
+			_trailing_leaves(Vector3(x + 0.44, y - 0.46, z - 0.51 + trail * 0.17),
+				3 + (trail * 3) % 5)
 		for bloom in 9:
 			var p := Vector3(x + 0.28 + 0.06 * (bloom % 2),
 				y - 0.40 + 0.08 * sin(float(bloom) * 2.4), z - 0.54 + 0.13 * bloom)
@@ -192,18 +232,20 @@ func _market(house: int) -> void:
 	var side := 1.0 if house % 2 == 0 else -1.0
 	var z := side * 2.02
 	var cloth: String = ["b84d38", "58806f", "bd7444", "576c86"][house]
+	_trailing_leaves(Vector3(4.14, 4.9, side * 3.40), 30)
 	for pole in [-1.31, 1.31]:
+		for y in [0.20, 1.79, 1.87]:
+			_part(Vector3(5.83, y, z + pole), Vector3(0.16, 0.055, 0.16), GOLD)
+		_beam(Vector3(5.83, 2.04, z + pole), Vector3(5.83, 1.63, z + pole * 0.68),
+			0.09, 0.09, WOOD)
 		_beam(Vector3(5.83, 0, z + pole), Vector3(5.83, 2.09, z + pole), 0.13, 0.13, WOOD)
 		_beam(Vector3(5.52, 2.02, z + pole), Vector3(5.83, 1.71, z + pole), 0.09, 0.09, OAK)
 	_beam(Vector3(5.88, 2.04, z - 1.41), Vector3(5.88, 2.04, z + 1.41), 0.10, 0.10, OAK)
-	for stripe in 11:
-		var width := z - 1.25 + 0.25 * stripe
-		var color := CREAM if stripe % 2 == 0 else cloth
-		var seam := Vector3(5.05, 2.38, width)
-		var hem := Vector3(5.94, 2.09, width)
-		_beam(Vector3(4.02, 2.80, width), seam, 0.041, 0.252, color)
-		_beam(seam, hem, 0.041, 0.252, color)
-		_part(hem - Vector3.UP * 0.12, Vector3(0.05, 0.24, 0.248), color, ROUND)
+	_canopy(house, z, cloth)
+	for rail in [0.19, 0.76]:
+		_part(Vector3(5.80, rail, z), Vector3(0.08, 0.11, 2.46), OAK)
+		for stud in 5:
+			_part(Vector3(5.85, rail, z - 1.09 + stud * 0.54), Vector3.ONE * 0.05, GOLD, ROUND)
 	_part(Vector3(5.36, 0.48, z), Vector3(0.70, 0.85, 2.46), OAK)
 	for plank in 10:
 		_part(Vector3(5.72, 0.52, z - 1.10 + 0.245 * plank),
@@ -212,17 +254,77 @@ func _market(house: int) -> void:
 	for crate in 3:
 		var tray := Vector3(5.40, 1.04, z - 0.77 + 0.77 * crate)
 		_part(tray, Vector3(0.65, 0.11, 0.65), WOOD)
-		for fruit in 9:
-			var row := floorf(float(fruit) / 3.0)
-			var item := tray + Vector3(-0.18 + 0.18 * row, 0.11, -0.18 + 0.18 * (fruit % 3))
-			var tint: String = ["c65031", "e5a545", "859442", "aa5248"][(house + crate) % 4]
-			_part(item, Vector3(0.19, 0.16 + 0.03 * (fruit % 2), 0.19), tint, ROUND)
+		for edge in [-0.33, 0.33]:
+			_part(tray + Vector3(edge, 0.06, 0), Vector3(0.04, 0.18, 0.67), WOOD)
+			_part(tray + Vector3(0, 0.06, edge), Vector3(0.62, 0.16, 0.04), WOOD)
+		_produce(tray, (house + crate) % 4)
 	var barrel := Vector3(5.37, 0.38, side * -1.12)
 	_part(barrel, Vector3(0.79, 0.75, 0.79), WOOD, CASK)
 	for band in [-0.27, 0.26]:
 		_part(barrel + Vector3.UP * band, Vector3(0.83, 0.075, 0.83), OAK, CASK)
 	_part(barrel + Vector3.UP * 0.38, Vector3(0.71, 0.04, 0.71), "a97746", CASK)
-	var lamp := Vector3(4.20, 1.94, -side * 1.05)
-	_part(lamp, Vector3(0.18, 0.26, 0.17), "eab764")
+	_produce(barrel + Vector3.UP * 0.34, house)
+	_lantern(Vector3(4.45, 1.89, -side * 1.05))
+	_lantern(Vector3(5.83, 1.56, z - side * 1.03))
+
+
+func _lantern(at: Vector3) -> void:
+	_part(at, Vector3(0.175, 0.26, 0.175), GLASS)
 	for cap in [-0.15, 0.15]:
-		_part(lamp + Vector3.UP * cap, Vector3(0.25, 0.065, 0.24), OAK)
+		_part(at + Vector3.UP * cap, Vector3(0.25, 0.06, 0.25), OAK)
+		_part(at + Vector3.UP * cap * 1.32, Vector3(0.15, 0.05, 0.15), GOLD, CASK)
+	for x in [-0.09, 0.09]:
+		for z in [-0.09, 0.09]:
+			_part(at + Vector3(x, 0, z), Vector3(0.02, 0.29, 0.02), OAK)
+	_part(at + Vector3.UP * 0.35, Vector3(0.03, 0.31, 0.03), OAK)
+	_part(at + Vector3(-0.2, 0.50, 0), Vector3(0.56, 0.08, 0.07), OAK)
+
+
+func _produce(tray: Vector3, variety: int) -> void:
+	var tint := Color(["bb3320", "e39533", "91a337", "89344b"][variety])
+	for layer in 3:
+		var count := 4 - layer
+		for row in count:
+			for column in count:
+				var phase := float(row * 2 + column * 7 + layer + variety)
+				var p := tray + Vector3((row - count * 0.5 + 0.5) * 0.148,
+					0.12 + layer * 0.114 + sin(phase) * 0.015, (column - count * 0.5 + 0.5) * 0.148)
+				var shade := tint.lightened(0.11 * cos(phase))
+				_part(p, Vector3(0.154, 0.146, 0.154), shade.to_html(false), ROUND)
+				if layer > 0:
+					_part(p + Vector3.UP * 0.079, Vector3(0.024, 0.04, 0.023), OAK)
+					_part(p + Vector3(0.025, 0.082, 0), Vector3(0.076, 0.021, 0.04),
+						LEAF, ROUND, Basis(Vector3.BACK, 0.44))
+
+
+func _trailing_leaves(start: Vector3, length: int) -> void:
+	for i in length:
+		var phase := i * 2.41 + start.z
+		var point := start + Vector3(0.05 * sin(phase), -0.077 * i, 0.1 * cos(phase))
+		var size := 1.0 - 0.6 * i / length
+		_part(point, Vector3(0.17, 0.23, 0.12) * size,
+			"718430" if i % 3 else LEAF, ROUND, Basis(Vector3.RIGHT, phase))
+
+
+func _canopy(house: int, z: float, cloth: String) -> void:
+	# Continuous sag over the two supports, with scallops hanging from the front rail.
+	for panel in 5:
+		var dye := Color("f5d399" if panel % 2 else cloth).srgb_to_linear()
+		var base := (house * 5 + panel) * 13 * 9
+		for row in 13:
+			var t := minf(1.0, row / 9.0)
+			var fall := maxf(0.0, (row - 9) / 3.0)
+			for column in 9:
+				var u := column / 8.0
+				var across := (panel + u) / 5.0
+				var fold := sin(PI * u)
+				var x := 4.02 + 1.94 * t + fall * (0.03 + fold * 0.05)
+				var y := 2.85 - 0.72 * t - 0.15 * sin(PI * t)
+				y -= 0.06 * sin(PI * across) + fold * 0.035 + fall * (0.11 + 0.10 * fold)
+				_linen.set_uv(Vector2(t, fall))
+				_linen.set_color(dye)
+				_linen.add_vertex(_origin + Vector3(x, y, z - 1.45 + across * 2.90))
+				if row and column:
+					var end := base + row * 9 + column
+					for index in [end - 10, end - 1, end, end - 10, end, end - 9]:
+						_linen.add_index(index)

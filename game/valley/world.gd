@@ -68,6 +68,9 @@ func _build_landscape() -> void:
     vegetation = plants
     landscape.add_child(plants)
     plants.build(land.height, SCATTER_SEED)
+    var drift := preload("res://valley/drift.gd").new()
+    landscape.add_child(drift)
+    drift.build(plants.oaks)
     var columns := preload("res://valley/ruins.gd").new()
     ruins = columns
     landscape.add_child(ruins)
@@ -105,7 +108,12 @@ func fixed_bounds() -> Array[AABB]:
     return bounds
 
 func blocks_walk(p: Vector3) -> bool:
+    for oak in vegetation.oaks:
+        if not oak.destroyed and Vector2(p.x-oak.root.x,p.z-oak.root.z).length() < .3+.57*oak.size:
+            return true
     if absf(p.z)<27 and absf(p.x)>3.92 and absf(p.x)<5.1:
+        return true
+    if Rect2(14,-28,49,15).has_point(Vector2(p.x,p.z)):
         return true
     if Rect2(12.6,12.7,8.8,8.1).has_point(Vector2(p.x,p.z)):
         return true

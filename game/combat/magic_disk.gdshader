@@ -23,13 +23,13 @@ void fragment() {
 		ALBEDO = mix(vec3(0.44, 0.10, 1.8), vec3(1.3, 0.93, 2.3), front);
 		ALPHA = fade * (front * 0.95 + wake * 0.49 + fracture * 0.39);
 	} else {
-		float warp = 0.018 * sin(angle * 7.0 - TIME * 5.0);
+		float warp = 0.026 * sin(angle * 7.0 - TIME * 5.0) + 0.008 * sin(angle * 19.0 + radius * 39.0);
 		float filaments = pow(0.5 + 0.5 * sin(angle * 4.0 - log(radius + 0.08) * 27.0 + TIME * 9.0), 7.0);
-		float ridges = pow(0.5 + 0.5 * sin(radius * 131.0 + angle * 3.0 + TIME * 2.0), 6.0);
+		float ridges = pow(0.5 + 0.5 * sin((radius + warp) * 131.0 + angle * 3.0 + TIME * 2.0), 6.0);
 		float width = smoothstep(0.40, 0.49, radius + warp) * (1.0 - smoothstep(0.58, 0.99, radius + warp));
 		float edge = band(radius + warp * 0.38, 0.51, 0.026);
 		float flecks = pow(0.5 + 0.5 * sin(angle * 83.0 + radius * 29.0 - TIME * 14.0), 13.0);
 		ALBEDO = mix(vec3(0.51, 0.12, 1.7), vec3(1.24, 0.81, 2.4), edge + filaments * 0.24);
-		ALPHA = width * (0.09 + filaments * 0.36 + ridges * 0.19 + flecks * ridges * 0.46) + edge * 0.59;
+		ALPHA = width * (0.045 + filaments * 0.58 + ridges * 0.17 + flecks * ridges * 0.63) + edge * 0.59;
 	}
 }

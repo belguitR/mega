@@ -20,11 +20,12 @@ func build(height: Callable, seed_value: int) -> void:
 	_stones()
 	_ivy()
 	_meadow()
+	_verges()
 
 
 func _oaks() -> void:
 	# These two old oaks frame the castle from the initial overlook.
-	var landmarks := [Vector2(-28, 29), Vector2(9, 29), Vector2(-40, -26), Vector2(57, -38), Vector2(11,39), Vector2(-8,24), Vector2(-12,-34), Vector2(14,-38)]
+	var landmarks := [Vector2(-28, 29), Vector2(9, 29), Vector2(-40, -26), Vector2(57, -38), Vector2(12,40), Vector2(-8,24), Vector2(-12,-34), Vector2(14,-38)]
 	for point: Vector2 in landmarks:
 		var ground := _ground(point)
 		if ground > 1.0:
@@ -57,12 +58,15 @@ func _oaks() -> void:
 	bark.rings = 4
 	var bark_material := ShaderMaterial.new()
 	bark_material.shader = preload("res://valley/flora_bark.gdshader")
+	bark_material.set_shader_parameter("bark_color",preload("res://assets/vale/bark_Diffuse.jpg"))
+	bark_material.set_shader_parameter("bark_normal",preload("res://assets/vale/bark_nor_gl.jpg"))
 	var wood := _batch("Oak bark", bark, bark_material, _trunks)
 	for i in _trunks.size():
 		_branch_owners[i].register(wood, i, _trunks[i])
 
 	var leaf_material := ShaderMaterial.new()
 	leaf_material.shader = preload("res://valley/flora_leaf.gdshader")
+	leaf_material.set_shader_parameter("sprig",preload("res://assets/vale/spray.svg"))
 	# One shared mesh, spatial batches so a close view can cull distant groves.
 	var spray := _leaf_cluster()
 	var cells: Dictionary[Vector2i, Array] = {}
@@ -152,24 +156,14 @@ func _leaf_cluster() -> ArrayMesh:
 			var axis := (direction * 0.54 + offset + Vector3.UP * 0.17).normalized()
 			var cross_axis := axis.cross(Vector3.UP).normalized()
 			var lateral := cross_axis.rotated(axis, _rng.randf_range(-1.25, 1.25))
-			var length := _rng.randf_range(0.109, 0.187)
-			var tip := origin + axis * length
-			var lower := origin.lerp(tip, 0.28)
-			var upper := origin.lerp(tip, 0.65)
-			var width := length * 0.28
-			var rim: Array[Vector3] = [
-				origin, lower + lateral * width, upper + lateral * width * 0.85,
-				tip, upper - lateral * width * 0.85, lower - lateral * width,
-			]
-			var crease := origin.lerp(tip, 0.47) + lateral.cross(axis) * length * 0.08
-			var shade := _rng.randf_range(0.61, 0.95)
-			var normal := (origin.normalized() * 0.49 + Vector3.UP * 0.72).normalized()
-			for edge in rim.size():
-				var face := [rim[edge], rim[(edge + 1) % rim.size()], crease]
-				for vertex: Vector3 in face:
-					surface.set_normal(normal)
-					surface.set_color(Color(shade, 1.0 if vertex == crease else 0.0, 0.0))
-					surface.add_vertex(vertex)
+			var length := _rng.randf_range(.16,.24)
+			var shade := _rng.randf_range(.61,.95)
+			var normal := (origin.normalized()*.58 + Vector3.UP*.74).normalized()
+			for uv: Vector2 in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.ZERO,Vector2.ONE,Vector2.DOWN]:
+				surface.set_normal(normal)
+				surface.set_uv(uv)
+				surface.set_color(Color(shade,.7,0))
+				surface.add_vertex(origin+axis*length*(.92-uv.y)+lateral*length*(uv.x-.5))
 	return surface.commit()
 
 
@@ -193,10 +187,8 @@ func _stones() -> void:
 		var basis := Basis(Vector3.UP, _rng.randf_range(0.0, TAU)).rotated(Vector3.FORWARD, _rng.randf_range(-0.3, 0.3))
 		transforms.append(Transform3D(basis.scaled_local(scale_vector), Vector3(point.x, _ground(point), point.y)))
 		colors.append(Color("#8c826a").lerp(Color("#a69d81"), _rng.randf()))
-	var rock := SphereMesh.new()
-	rock.rings = 3
-	rock.radial_segments = 7
-	_batch("Field stones", rock, _material(Color.WHITE), transforms, colors)
+	var rock := _specimen(preload("res://assets/vale/boulder_01.glb"))
+	_batch("Field stones",rock,rock.surface_get_material(0),transforms)
 
 
 func _ivy() -> void:
@@ -339,3 +331,31 @@ func _batch(label: String, mesh: Mesh, material: Material, transforms: Array[Tra
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
 	return multimesh
+
+func _specimen(asset: PackedScene) -> Mesh:
+	var source := asset.instantiate()
+	var model: MeshInstance3D = source.find_children("*","MeshInstance3D")[0]
+	var mesh := model.mesh
+	source.free()
+	return mesh
+
+
+func _verges() -> void:
+	var beds := [Vector2(4.4,29),Vector2(4.8,35),Vector2(4.9,42),Vector2(5.1,50),
+		Vector2(-4.5,27),Vector2(-4.4,37),Vector2(-4.5,47),Vector2(-4.4,57),
+		Vector2(6,-32),Vector2(-5.4,-33),Vector2(6,-41),Vector2(-5.5,-47)]
+	var plants := [preload("res://assets/vale/fern_02.glb"),preload("res://assets/vale/flower_gazania.glb"),
+		preload("res://assets/vale/flower_heliophila.glb")]
+	for species in 3:
+		var mesh := _specimen(plants[species])
+		var transforms: Array[Transform3D] = []
+		for center: Vector2 in beds:
+			for i in (9 if species==0 else 14):
+				var point := center + Vector2(signf(center.x)*_rng.randf_range(-.65,2.4),_rng.randf_range(-2.2,2.2))
+				if point.x<0 and point.y>26 and absf(point.y-center.y)>1.3:
+					continue
+				var scale_factor := _rng.randf_range(.72,1.52)
+				var axes := Basis(Vector3.UP,_rng.randf()*TAU).scaled(Vector3.ONE*scale_factor)
+				transforms.append(Transform3D(axes,Vector3(point.x,_ground(point)-.025,point.y)))
+		_batch("Verge%d"%species,mesh,mesh.surface_get_material(0),transforms,[],[],false)
+		get_child(-1).visibility_range_end = 48

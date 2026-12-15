@@ -2,8 +2,8 @@ extends Node3D
 
 const STREAM := preload("res://combat/fire_stream.gdshader")
 const FLARE := preload("res://combat/fire_flare.gdshader")
-const STREAM_EMBERS := 72
-const IMPACT_EMBERS := 40
+const STREAM_EMBERS := 158
+const IMPACT_EMBERS := 114
 const LOOP_RATE := 22050
 const LOOP_LENGTH := LOOP_RATE * 2
 
@@ -11,6 +11,7 @@ var stream_node := MeshInstance3D.new()
 var stream_material := ShaderMaterial.new()
 var hand := MeshInstance3D.new()
 var impact := MeshInstance3D.new()
+var coils := MeshInstance3D.new()
 var hand_light := OmniLight3D.new()
 var impact_light := OmniLight3D.new()
 var embers := MultiMeshInstance3D.new()
@@ -40,7 +41,12 @@ func _ready() -> void:
     add_child(stream_node)
 
     _setup_flare(hand, 0.95)
-    _setup_flare(impact, 6.0)
+    _setup_flare(impact, 4.8)
+    _setup_flare(coils, 1.0)
+    coils.mesh.subdivide_width = 420
+    coils.material_override.set_shader_parameter("spiral", true)
+    coils.material_override.set_shader_parameter("turbulence", turbulence)
+    coils.material_override.render_priority = 1
     for light: OmniLight3D in [hand_light, impact_light]:
         light.light_color = Color("ff8042")
         light.omni_range = 4.5
@@ -53,8 +59,8 @@ func _ready() -> void:
     material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
     material.vertex_color_use_as_albedo = true
     material.emission_enabled = true
-    material.emission = Color("933600")
-    material.emission_energy_multiplier = 0.6
+    material.emission = Color("ff6c14")
+    material.emission_energy_multiplier = 1.4
     mesh.material = material
     embers.multimesh = MultiMesh.new()
     embers.multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -111,6 +117,11 @@ func burn(origin: Vector3, end: Vector3, power: float, hits_surface: bool = true
     stream_material.set_shader_parameter("radius", radius)
     stream_material.set_shader_parameter("strength", power)
     stream_material.set_shader_parameter("hits_surface", hits_surface)
+    coils.global_transform = stream_node.global_transform
+    coils.custom_aabb = stream_node.custom_aabb
+    coils.material_override.set_shader_parameter("reach", reach)
+    coils.material_override.set_shader_parameter("radius", radius)
+    coils.material_override.set_shader_parameter("strength", power)
 
     hand.global_position = origin
     impact.global_position = end - axis * minf(reach * 0.15, 0.3)
@@ -121,7 +132,7 @@ func burn(origin: Vector3, end: Vector3, power: float, hits_surface: bool = true
     hand_light.global_position = origin
     impact_light.global_position = end - axis * 0.42
     hand_light.light_energy = power * (1.45 + 0.22 * sin(age * 29))
-    impact_light.light_energy = power * (3.8 + 0.65 * cos(age * 23))
+    impact_light.light_energy = power * (2.3 + 0.43 * cos(age * 23))
     impact_light.omni_range = 2.0 + power * 5.0
 
     audio.global_position = origin.lerp(end, 0.21)
@@ -148,18 +159,18 @@ func _draw_embers(origin: Vector3, frame: Basis, reach: float, radius: float, po
         if at_impact:
             cycles_per_second = 1.4 + 1.7 * seed.y
         var cycle := fposmod(age * cycles_per_second + seed.x * 13.0, 1.0)
-        var angle := TAU * seed.z + cycle * (2.8 if not at_impact else 0.8)
+        var angle := TAU * seed.z + cycle * (6.2 if not at_impact else 0.8)
         var radial := Vector3(cos(angle), sin(angle), 0.0)
         var distance := cycle * reach
-        var spread := radius * (0.14 + 0.80 * smoothstep(0.0, 7.0, distance))
+        var spread := radius * (0.08 + 0.71 * smoothstep(0.0, 9.0, distance))
         var location := radial * spread * (0.4 + seed.y * 0.85) + Vector3.BACK * distance
         if at_impact:
             location = radial * cycle * (0.45 + 2.9 * seed.y) * power
             location.z = reach - cycle * (0.24 + seed.x * 1.6)
-            location += lift_axis * (cycle * 2.3 - cycle * cycle * 1.6)
+            location += lift_axis * cycle * (2.7 + seed.x * 2.8 - cycle * 2.6) * power
         var life := sin(PI * cycle)
-        var width := (0.012 + seed.z * 0.024) * life * power
-        var streak := (0.055 + seed.x * 0.17) * life * power
+        var width := (0.009 + seed.z * 0.034) * life * power
+        var streak := (0.035 + seed.x * 0.23) * life * power
         var rotation := Basis(Vector3.FORWARD.cross(radial).normalized(), 0.85) if at_impact else Basis.IDENTITY
         var shape := rotation * Basis.from_scale(Vector3(width, width, streak))
         particles.set_instance_transform(i, Transform3D(shape, location))

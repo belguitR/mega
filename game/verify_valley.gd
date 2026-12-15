@@ -39,6 +39,8 @@ func run() -> void:
     checks.append(scene.blocks_walk(Vector3(4,0,0)) and not scene.blocks_walk(Vector3(3,0,0)))
     checks.append(scene.merchants.heads.size()==4 and scene.fixed_bounds().size()==9)
     checks.append(scene.blocks_walk(Vector3(17,0,16)) and not scene.blocks_walk(Vector3(0,5,0)))
+    checks.append(scene.falls.get_node("Escarpment").multimesh.instance_count==128)
+    checks.append(scene.blocks_walk(Vector3(29,2,-18)) and not scene.blocks_walk(Vector3(6,1,-18)))
     var wheel = scene.mill.get_node("Waterwheel")
     var before: Basis = wheel.basis
     scene.mill._process(.25)

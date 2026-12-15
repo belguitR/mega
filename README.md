@@ -4,7 +4,7 @@ The Fallen Sanctuary combines the Sun Abbey and Crown March market on one fixed 
 
 ![Market approach in Godot](vault/images/arrival.png)
 
-Double-click **Play Fourfall** or press F5 in Godot. One caster has two spells. Move with WASD, drag with the right mouse button to orbit and aim with the pointer. Escape cancels, R resets the scene and V toggles survey mode.
+Double-click **Play Fourfall** or press F5 in Godot. One caster has two spells. Run with WASD, hold Shift to walk and press Space to jump. H hides or restores the controls. Drag with the right mouse button to orbit and aim with the pointer. Escape cancels, R resets the scene and V toggles survey mode.
 
 - **2 · Sunfire** — Hold left to channel a growing beam. Sweep across the meadow or keep it on a target to break it. The plume reaches full width in about two seconds. Above 80% heat, impacts also fracture loose stone nearby. Release stops the beam immediately. Quick taps retain some heat.
 - **1 · Gravity** — Hold left for up to 1.65 seconds to eclipse the sky. Release when ready. The camera pulls back while the selected target stays locked until you move the mouse or character.
@@ -13,9 +13,9 @@ Double-click **Play Fourfall** or press F5 in Godot. One caster has two spells. 
 | --- | --- |
 | ![Ignition](vault/images/spark.png) | ![Sunfire](vault/images/fire.png) |
 
-[Character close-up](vault/images/portrait.png) · [Editable Blender model](art/caster.blend) · [Art sources and export](art/Caster.md)
+[Character close-up](vault/images/portrait.png) · [Movement clip](vault/images/movement.mp4) · [Blender skeleton](art/wayfarer.blend) · [Art sources and export](art/Caster.md)
 
-Training coordinates input and aiming. Actor attaches Blender meshes to the caster's moving joints and drives the blink, hood, hair and cape. The legs, left arm and sentinel still use Godot primitives. Fire owns the beam, light and audio. Oak transfers tree motion to rigid bodies on impact. Destruction builds collision shapes from shared scenery batches and splits breakable bounds into convex cells. Each fragment uses its own vertices for collision and rendering. At most 90 loose fragments remain.
+Training coordinates input and aiming. Motion handles acceleration, obstacle sliding and jumping. Gait solves the 18-bone Blender rig from distance traveled, ground height and the casting pose. Actor keeps the face, hair and staff attached to it. The sentinel and market residents share the skeleton. Fire owns the beam, light and audio. Oak transfers tree motion to rigid bodies on impact. Destruction builds collision shapes from shared scenery batches and splits breakable bounds into convex cells. Each fragment uses its own vertices for collision and rendering. At most 90 loose fragments remain.
 
 Meadow oaks, field stones, ruin pillars and selected palace and bridge pieces break. The sentinel falls as one body. Terrain, large foundations, bridge arches and distant conifers stay intact. The caster still walks by terrain height and can pass through debris.
 
@@ -23,7 +23,7 @@ Meadow oaks, field stones, ruin pillars and selected palace and bridge pieces br
 
 ![Gravity training in Godot](vault/images/gravity.png)
 
-After import run `godot --headless --path game --script verify_fire.gd` and `godot --headless --path game --script verify_combat.gd` for the spell checks.
+After import, check movement and villagers with `godot --headless --path game --script verify_motion.gd`, `godot --headless --path game --script verify_gait.gd` and `godot --headless --path game --script verify_crowd.gd`. Run `godot --headless --path game --script verify_fire.gd` and `godot --headless --path game --script verify_combat.gd` for the spell checks.
 
 ## Fallen Sanctuary · survey mode
 
@@ -52,7 +52,7 @@ For a fresh checkout run godot --headless --path game --import then godot --head
 ## Play locally
 Use Node 24 and run npm ci once, then npm run dev. Open the local URL printed by Vite in desktop Chrome. The arena layout stays the same on every reset.
 
-Move with WASD, drag to orbit and press Space to dash. Click or press F to shatter every pillar within seven units. Try standing between pillars to break several with one cast. Q reverses all broken pillars. R resets the arena. Clear all six before rewinding.
+Run with WASD, hold Shift to walk and press Space to jump. H hides or restores the controls. Drag to orbit and press Space to dash. Click or press F to shatter every pillar within seven units. Try standing between pillars to break several with one cast. Q reverses all broken pillars. R resets the arena. Clear all six before rewinding.
 
 ## Engineering
 Run npm run check for Biome, unit tests, strict TypeScript and the production build. With the dev server on port 5173 and Chrome installed, run npm run smoke in a second terminal for the browser test. The screenshot goes to test-results/meadow.png.

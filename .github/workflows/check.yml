@@ -22,3 +22,6 @@ jobs:
           "$engine" --headless --path game --script verify.gd
           "$engine" --headless --path game --script verify_combat.gd
           "$engine" --headless --path game --script verify_fire.gd
+          "$engine" --headless --path game --script verify_motion.gd
+          "$engine" --headless --path game --script verify_gait.gd
+          "$engine" --headless --path game --script verify_crowd.gd
